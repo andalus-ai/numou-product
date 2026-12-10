@@ -6,6 +6,8 @@ import tech.kayys.numou.foundation.domain.exception.BusinessRuleViolation;
 import tech.kayys.numou.foundation.domain.exception.InvalidStateException;
 import tech.kayys.numou.product.domain.event.ProductVariantActivated;
 import tech.kayys.numou.product.domain.event.ProductVariantCreated;
+import tech.kayys.numou.product.domain.event.ProductVariantAttributeChanged;
+import tech.kayys.numou.product.domain.event.ProductVariantAttributeRemoved;
 import tech.kayys.numou.product.domain.event.ProductVariantDiscontinued;
 import tech.kayys.numou.product.domain.product.ProductId;
 
@@ -95,6 +97,15 @@ class ProductVariantTest {
                         attribute.code().equals("size")
                                 && attribute.value().equals("L"))
         );
+
+        var events = variant.pullDomainEvents();
+        assertEquals(3, events.size());
+        var changed = assertInstanceOf(
+                ProductVariantAttributeChanged.class,
+                events.getLast()
+        );
+        assertEquals("M", changed.previousValue());
+        assertEquals("L", changed.newValue());
     }
 
     @Test
@@ -102,9 +113,27 @@ class ProductVariantTest {
         var variant = newVariant(ProductId.generate());
 
         variant.changeAttribute("color", "BLACK");
+        variant.pullDomainEvents();
+
         variant.removeAttribute("color");
 
         assertTrue(variant.attributes().isEmpty());
+        var removed = assertInstanceOf(
+                ProductVariantAttributeRemoved.class,
+                variant.pullDomainEvents().getFirst()
+        );
+        assertEquals("BLACK", removed.previousValue());
+    }
+
+    @Test
+    void changingAttributeToSameValueIsNoOp() {
+        var variant = newVariant(ProductId.generate());
+        variant.changeAttribute("color", "BLACK");
+        variant.pullDomainEvents();
+
+        variant.changeAttribute("color", "BLACK");
+
+        assertTrue(variant.pullDomainEvents().isEmpty());
     }
 
     @Test

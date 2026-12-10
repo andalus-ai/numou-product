@@ -60,6 +60,19 @@ class ProductSpecificationTest {
     }
 
     @Test
+    void renameRaisesChangedOnlyWhenNameChanges() {
+        var specification = newSpecification();
+
+        specification.rename("New coffee configuration");
+
+        assertEquals("New coffee configuration", specification.name());
+        assertEquals(1, specification.pullDomainEvents().size());
+
+        specification.rename("New coffee configuration");
+        assertTrue(specification.pullDomainEvents().isEmpty());
+    }
+
+    @Test
     void addsAttributeAndRaisesChanged() {
         var specification = newSpecification();
 
