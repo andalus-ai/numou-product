@@ -9,6 +9,7 @@ import tech.kayys.numou.product.domain.event.SkuCreated;
 import tech.kayys.numou.product.domain.event.SkuDiscontinued;
 import tech.kayys.numou.product.domain.event.SkuIdentifierAdded;
 import tech.kayys.numou.product.domain.event.SkuIdentifierRemoved;
+import tech.kayys.numou.product.domain.event.SkuRenamed;
 import tech.kayys.numou.product.domain.product.ProductId;
 import tech.kayys.numou.product.domain.variant.ProductVariantId;
 
@@ -131,7 +132,23 @@ public final class Sku extends AbstractAggregateRoot<SkuId> {
     public void rename(String newName) {
         ensureMutable();
 
-        this.name = requireText(newName, "SKU name");
+        String normalized = requireText(newName, "SKU name");
+        if (normalized.equals(name)) {
+            return;
+        }
+
+        String previousName = name;
+        name = normalized;
+
+        raise(
+                new SkuRenamed(
+                        UUID.randomUUID(),
+                        Instant.now(),
+                        id(),
+                        previousName,
+                        normalized
+                )
+        );
     }
 
     public void addIdentifier(SkuIdentifier identifier) {
