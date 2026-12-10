@@ -8,6 +8,7 @@ import tech.kayys.numou.product.domain.event.ClassificationNodeArchived;
 import tech.kayys.numou.product.domain.event.ClassificationNodeCreated;
 import tech.kayys.numou.product.domain.event.ClassificationNodeMoved;
 import tech.kayys.numou.product.domain.event.ClassificationNodeRenamed;
+import tech.kayys.numou.product.domain.event.ClassificationNodeSortOrderChanged;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -103,6 +104,15 @@ class ClassificationNodeTest {
         node.changeSortOrder(5);
 
         assertEquals(5, node.sortOrder());
+        var changed = assertInstanceOf(
+                ClassificationNodeSortOrderChanged.class,
+                node.pullDomainEvents().getLast()
+        );
+        assertEquals(0, changed.oldSortOrder());
+        assertEquals(5, changed.newSortOrder());
+
+        node.changeSortOrder(5);
+        assertTrue(node.pullDomainEvents().isEmpty());
     }
 
     @Test
