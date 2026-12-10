@@ -7,6 +7,7 @@ import tech.kayys.numou.foundation.domain.exception.InvalidStateException;
 import tech.kayys.numou.product.domain.event.SkuActivated;
 import tech.kayys.numou.product.domain.event.SkuCreated;
 import tech.kayys.numou.product.domain.event.SkuIdentifierAdded;
+import tech.kayys.numou.product.domain.event.SkuRenamed;
 import tech.kayys.numou.product.domain.product.ProductId;
 import tech.kayys.numou.product.domain.variant.ProductVariantId;
 
@@ -113,6 +114,34 @@ class SkuTest {
                 BusinessRuleViolation.class,
                 () -> sku.addIdentifier(ean)
         );
+    }
+
+    @Test
+    void renamePublishesPreviousAndNewNames() {
+        var sku = newSku(null);
+        sku.pullDomainEvents();
+
+        sku.rename("Air Max 90 Black 42 - Updated");
+
+        assertEquals("Air Max 90 Black 42 - Updated", sku.name());
+        var renamed = assertInstanceOf(
+                SkuRenamed.class,
+                sku.pullDomainEvents().getFirst()
+        );
+        assertEquals("Air Max 90 Black 42", renamed.previousName());
+        assertEquals("Air Max 90 Black 42 - Updated", renamed.newName());
+        assertEquals("product.sku-renamed", renamed.eventType());
+    }
+
+    @Test
+    void renamingToSameNameDoesNotPublishAnEvent() {
+        var sku = newSku(null);
+        sku.pullDomainEvents();
+
+        sku.rename("Air Max 90 Black 42");
+
+        assertEquals("Air Max 90 Black 42", sku.name());
+        assertEquals(0, sku.pullDomainEvents().size());
     }
 
     @Test
