@@ -6,6 +6,7 @@ import tech.kayys.numou.foundation.domain.exception.InvalidStateException;
 import tech.kayys.numou.product.domain.event.ClassificationSchemeActivated;
 import tech.kayys.numou.product.domain.event.ClassificationSchemeArchived;
 import tech.kayys.numou.product.domain.event.ClassificationSchemeCreated;
+import tech.kayys.numou.product.domain.event.ClassificationSchemeRenamed;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -78,6 +79,25 @@ class ClassificationSchemeTest {
         var scheme = newScheme();
 
         assertThrows(InvalidStateException.class, scheme::archive);
+    }
+
+    @Test
+    void renamesSchemeAndRaisesEventOnlyWhenNameChanges() {
+        var scheme = newScheme();
+        scheme.pullDomainEvents();
+
+        scheme.rename("New retail taxonomy");
+
+        assertEquals("New retail taxonomy", scheme.name());
+        var renamed = assertInstanceOf(
+                ClassificationSchemeRenamed.class,
+                scheme.pullDomainEvents().getFirst()
+        );
+        assertEquals("Retail taxonomy", renamed.oldName());
+        assertEquals("New retail taxonomy", renamed.newName());
+
+        scheme.rename("New retail taxonomy");
+        assertTrue(scheme.pullDomainEvents().isEmpty());
     }
 
     @Test
