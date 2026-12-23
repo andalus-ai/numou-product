@@ -69,6 +69,19 @@ class InMemoryIdentifierUniquenessRepositoryTest {
         assertTrue(repository.claimProductIdentifier(tenantB, ProductId.generate()).toCompletableFuture().join());
     }
 
+    @Test
+    void productAndSkuCodesAreTenantScopedAndOwnerSafe() {
+        var key = new tech.kayys.numou.product.spi.port.TenantScopedCodeKey("tenant-a", "product-001");
+        var otherTenant = new tech.kayys.numou.product.spi.port.TenantScopedCodeKey("tenant-b", "product-001");
+        var owner = ProductId.generate();
+        assertTrue(repository.claimProductCode(key, owner).toCompletableFuture().join());
+        assertFalse(repository.claimProductCode(key, ProductId.generate()).toCompletableFuture().join());
+        assertTrue(repository.claimProductCode(otherTenant, ProductId.generate()).toCompletableFuture().join());
+        assertTrue(repository.claimSkuCode(key, SkuId.generate()).toCompletableFuture().join());
+        assertFalse(repository.releaseProductCode(key, ProductId.generate()).toCompletableFuture().join());
+        assertTrue(repository.releaseProductCode(key, owner).toCompletableFuture().join());
+    }
+
     private static IdentifierUniquenessKey key(
             ProductIdentifierScope scope, String tenant, String issuer) {
         return new IdentifierUniquenessKey("GTIN", "00012345678905", scope, tenant, issuer);
