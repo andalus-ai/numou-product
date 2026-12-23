@@ -18,18 +18,20 @@ Identifier scope is explicit: GLOBAL, TENANT, SUPPLIER, MANUFACTURER, CUSTOM. Te
    - GLOBAL: identifier type + normalized value;
    - TENANT: tenant + identifier type + normalized value;
    - SUPPLIER, MANUFACTURER, CUSTOM: tenant + issuer + identifier type + normalized value.
-4. Expose Product and SKU identifier lookup through IdentifierUniquenessRepository in product-spi; do not add tenant fields to domain aggregates.
-5. Durable adapters must enforce the same dimensions with database unique constraints or an equivalent atomic claim/write. exists reads are preflight feedback only, never the final concurrency guard.
-6. Product identifiers and SKU identifiers remain separate uniqueness namespaces unless a future business contract explicitly requires a shared namespace.
+4. Expose owner-aware atomic claim/release operations through IdentifierUniquenessRepository in product-spi; do not add tenant fields to domain aggregates.
+5. A claim is linearizable per key, idempotent for the same owner, rejects a different owner, and can only be released by its owner. Existence reads are preflight feedback only.
+6. Product and SKU identifiers remain separate uniqueness namespaces. Product and SKU human-readable codes are separately unique per tenant.
 
 ## Consequences
 
 - The pure domain remains tenant-agnostic and framework-free.
 - A durable adapter must map each scope to the corresponding unique index or atomic claim operation and translate conflicts into stable application errors.
+- Product/SKU code claims use a tenant-scoped canonical code key.
+- The in-memory adapter is process-local and for tests/demo only; it is not a production multi-node guarantee.
 - Same identifier values may exist in different tenants for tenant-scoped identifiers; cross-tenant access must still fail closed.
 - Global identifiers collide across tenants by design.
 - Supplier/manufacturer/custom identifiers require a stable issuer identity.
 
 ## Deferred work
 
-This ADR defines the persistence contract, not a completed durable adapter. Application handlers must be wired to this port when the transactional persistence adapter is implemented. Integration tests must race concurrent claims and prove tenant isolation, global collision behavior, and issuer scoping. Product/SKU code uniqueness must receive the same atomic treatment.
+This ADR defines the persistence contract and a process-local reference adapter, not a completed durable database adapter. Application handlers must claim/release in the same transaction as aggregate persistence. Integration tests against the actual database adapter must race concurrent claims and prove tenant isolation, global collision behavior, issuer scoping, rollback, and owner-safe release. See docs/persistence/IDENTIFIER-UNIQUENESS-SCHEMA.md for the PostgreSQL reference schema and algorithm.
