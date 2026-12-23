@@ -2,40 +2,25 @@ package tech.kayys.numou.product.spi.port;
 
 import tech.kayys.numou.product.domain.product.ProductId;
 import tech.kayys.numou.product.domain.sku.SkuId;
-
 import java.util.concurrent.CompletionStage;
 
 /**
- * Atomic uniqueness boundary for external Product and SKU identifiers.
- *
- * <p>Claim must be linearizable for a given key: exactly one distinct owner
- * may acquire it. Repeating a claim by the same owner is idempotent. Release
- * must only remove a claim owned by the supplied aggregate ID. Durable
- * implementations must enforce this with a database unique constraint and
- * transaction-aware insert/delete (or an equivalent atomic claim store).
- *
- * <p>Tenant and issuer dimensions are resolved by the trusted platform
- * boundary and represented in {@link IdentifierUniquenessKey}.
+ * Atomic uniqueness boundary for external identifiers and tenant-scoped codes.
+ * Claims are linearizable: only one distinct owner may acquire a key; repeat
+ * claims by the same owner are idempotent. Release is owner-checked. Durable
+ * adapters must use unique constraints plus transactional insert/delete (or
+ * an equivalent atomic claim store). Tenant/issuer context is trusted platform
+ * context, never an untrusted request-body field.
  */
 public interface IdentifierUniquenessRepository {
-
     CompletionStage<Boolean> existsProductIdentifier(IdentifierUniquenessKey key);
-
     CompletionStage<Boolean> existsSkuIdentifier(IdentifierUniquenessKey key);
-
-    /** Returns true when claimed or already owned by {@code productId}. */
-    CompletionStage<Boolean> claimProductIdentifier(
-            IdentifierUniquenessKey key, ProductId productId);
-
-    /** Returns true only when the matching claim was owned and released. */
-    CompletionStage<Boolean> releaseProductIdentifier(
-            IdentifierUniquenessKey key, ProductId productId);
-
-    /** Returns true when claimed or already owned by {@code skuId}. */
-    CompletionStage<Boolean> claimSkuIdentifier(
-            IdentifierUniquenessKey key, SkuId skuId);
-
-    /** Returns true only when the matching claim was owned and released. */
-    CompletionStage<Boolean> releaseSkuIdentifier(
-            IdentifierUniquenessKey key, SkuId skuId);
+    CompletionStage<Boolean> claimProductIdentifier(IdentifierUniquenessKey key, ProductId productId);
+    CompletionStage<Boolean> releaseProductIdentifier(IdentifierUniquenessKey key, ProductId productId);
+    CompletionStage<Boolean> claimSkuIdentifier(IdentifierUniquenessKey key, SkuId skuId);
+    CompletionStage<Boolean> releaseSkuIdentifier(IdentifierUniquenessKey key, SkuId skuId);
+    CompletionStage<Boolean> claimProductCode(TenantScopedCodeKey key, ProductId productId);
+    CompletionStage<Boolean> releaseProductCode(TenantScopedCodeKey key, ProductId productId);
+    CompletionStage<Boolean> claimSkuCode(TenantScopedCodeKey key, SkuId skuId);
+    CompletionStage<Boolean> releaseSkuCode(TenantScopedCodeKey key, SkuId skuId);
 }
