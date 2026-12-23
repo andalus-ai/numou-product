@@ -73,10 +73,13 @@ The documented Product lifecycle is ordered and one-way:
 - Product identifiers and SKU identifiers are distinct concepts and must not be conflated.
 - Human-readable codes are not substitutes for internal IDs.
 - Product code and SKU code uniqueness must be enforced atomically by the persistence/application boundary, not by a non-atomic check-then-save sequence alone.
-- Identifier uniqueness must state its scope (tenant, issuer, identifier type, and/or global) explicitly before implementation.
-- Tenant ownership belongs to the platform/adapter boundary; the pure domain must not acquire persistence-specific tenant fields.
+- Identifier uniqueness scope is explicit: GLOBAL uses type + normalized value; TENANT adds tenant; SUPPLIER, MANUFACTURER, and CUSTOM add tenant + issuer.
+- Product and SKU identifiers remain separate uniqueness namespaces.
+- Tenant and issuer ownership belong to the platform/adapter boundary; the pure domain must not acquire persistence-specific tenant fields.
+- `IdentifierUniquenessKey` carries the canonical key dimensions in the SPI boundary. Its tenant/issuer values must come from trusted platform context.
+- `IdentifierUniquenessRepository` provides preflight lookups only. Durable adapters must enforce uniqueness atomically with database constraints or an equivalent atomic claim/write; check-then-save is not sufficient.
 
-When persistence is added, use a database uniqueness constraint as the final concurrency guard and translate conflicts into stable application errors.
+See ADR-003 for the scope decision and concurrency implications.
 
 ## 6. Specifications and attributes
 
