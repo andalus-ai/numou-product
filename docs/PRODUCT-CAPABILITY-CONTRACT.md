@@ -77,9 +77,10 @@ The documented Product lifecycle is ordered and one-way:
 - Product and SKU identifiers remain separate uniqueness namespaces.
 - Tenant and issuer ownership belong to the platform/adapter boundary; the pure domain must not acquire persistence-specific tenant fields.
 - `IdentifierUniquenessKey` carries the canonical key dimensions in the SPI boundary. Its tenant/issuer values must come from trusted platform context.
-- `IdentifierUniquenessRepository` provides preflight lookups only. Durable adapters must enforce uniqueness atomically with database constraints or an equivalent atomic claim/write; check-then-save is not sufficient.
+- `IdentifierUniquenessRepository` exposes owner-aware atomic claim/release operations for Product/SKU identifiers and tenant-scoped Product/SKU codes. Existence reads are preflight only; they do not provide concurrency safety.
+- The in-memory implementation is process-local for tests/demo only. Production adapters must use database unique constraints and transactionally coordinate claims with aggregate writes.
 
-See ADR-003 for the scope decision and concurrency implications.
+See ADR-003 and `docs/persistence/IDENTIFIER-UNIQUENESS-SCHEMA.md` for the scope decision, schema, and concurrency contract.
 
 ## 6. Specifications and attributes
 
