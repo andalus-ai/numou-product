@@ -3,11 +3,11 @@ package tech.kayys.numou.product.spi.port;
 import java.util.concurrent.CompletionStage;
 
 /**
- * Atomic uniqueness boundary for external Product and SKU identifiers.
- * Implementations must back these checks with database uniqueness constraints
- * or an equivalent atomic claim operation. A separate exists-check and save
- * are not sufficient protection against concurrent requests. Tenant and
- * issuer context must be resolved by the trusted platform boundary.
+ * Preflight lookup port for external Product and SKU identifier uniqueness.
+ * These reads improve validation feedback but are not a concurrency guard.
+ * Durable adapters must also enforce the documented key dimensions with
+ * database unique constraints or an equivalent atomic write/claim operation.
+ * Tenant and issuer context must be resolved by the trusted platform boundary.
  */
 public interface IdentifierUniquenessRepository {
     CompletionStage<Boolean> existsProductIdentifier(IdentifierUniquenessKey key);
