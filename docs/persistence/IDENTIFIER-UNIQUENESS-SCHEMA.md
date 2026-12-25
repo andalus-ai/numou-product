@@ -1,6 +1,6 @@
 # Identifier uniqueness persistence contract
 
-Status: reference schema; no production SQL adapter is currently included in this repository.
+Status: reference contract. The initial PostgreSQL migration is at `product-adapter/src/main/resources/db/postgresql/V1__product_claims_and_outbox.sql`; no production SQL adapter is implemented yet. See `docs/persistence/POSTGRESQL-ADAPTER.md` for transaction and outbox obligations.
 
 ## Claim semantics
 
