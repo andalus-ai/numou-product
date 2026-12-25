@@ -137,6 +137,7 @@ public final class JdbcProductWriteUnitOfWork implements ProductWriteUnitOfWork 
 
     private <T> CompletionStage<T> failedAfterClosing(Connection connection, Throwable failure) {
         if (connection != null) {
+            rollback(connection, failure);
             try {
                 connection.close();
             } catch (Throwable closeFailure) {
