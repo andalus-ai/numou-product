@@ -32,7 +32,7 @@ public final class RemoveSkuIdentifierTransactionalHandler
         Objects.requireNonNull(command);
         return Uni.createFrom().completionStage(contexts.current().thenCompose(
                 context -> unitOfWork.execute(context, session -> {
-                    final var identifier;
+                    final tech.kayys.numou.product.domain.sku.SkuIdentifier identifier;
                     try { identifier = TransactionalIdentifierSupport.normalize(command.identifier()); }
                     catch (BusinessRuleViolation | IllegalArgumentException e) {
                         return CompletableFuture.completedFuture(Result.failure(INVALID));
