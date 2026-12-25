@@ -46,21 +46,22 @@ public final class JdbcProductWriteUnitOfWork implements ProductWriteUnitOfWork 
         Objects.requireNonNull(context, "context cannot be null");
         Objects.requireNonNull(work, "work cannot be null");
 
-        final Connection connection;
+        Connection opened = null;
         final ProductWriteSession session;
         try {
-            connection = dataSource.getConnection();
-            if (connection == null) {
+            opened = dataSource.getConnection();
+            if (opened == null) {
                 throw new SQLException("DataSource returned a null connection");
             }
-            connection.setAutoCommit(false);
-            connection.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            opened.setAutoCommit(false);
+            opened.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             session = Objects.requireNonNull(
-                    sessionFactory.create(connection, context),
+                    sessionFactory.create(opened, context),
                     "sessionFactory returned a null session");
         } catch (Throwable failure) {
-            return failedAfterClosing(null, failure);
+            return failedAfterClosing(opened, failure);
         }
+        final Connection connection = opened;
 
         final CompletionStage<T> operation;
         try {
