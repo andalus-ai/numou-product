@@ -39,7 +39,8 @@ public final class PostgresProductVariantRepository implements ProductVariantRep
         return call(() -> {
             Objects.requireNonNull(variant, "variant cannot be null");
             try {
-                if (!variant.isPersisted()) {
+                boolean inserting = !variant.isPersisted();
+                if (inserting) {
                     String insert = """
                             INSERT INTO numou_product_variant
                             (tenant_id,id,product_id,code,name,status,version,updated_at)
@@ -54,7 +55,6 @@ public final class PostgresProductVariantRepository implements ProductVariantRep
                         ps.setString(6, variant.status().name());
                         ps.executeUpdate();
                     }
-                    variant.markPersistedInsert();
                 } else {
                     String update = """
                             UPDATE numou_product_variant
@@ -74,7 +74,6 @@ public final class PostgresProductVariantRepository implements ProductVariantRep
                                     "Product variant was changed or removed by another transaction");
                         }
                     }
-                    variant.markPersistedUpdate();
                 }
                 try (PreparedStatement ps = connection.prepareStatement(
                         "DELETE FROM numou_product_variant_attribute WHERE tenant_id=? AND variant_id=?")) {
@@ -95,6 +94,11 @@ public final class PostgresProductVariantRepository implements ProductVariantRep
                         ps.addBatch();
                     }
                     ps.executeBatch();
+                }
+                if (inserting) {
+                    variant.markPersistedInsert();
+                } else {
+                    variant.markPersistedUpdate();
                 }
                 return variant;
             } catch (SQLException failure) {
