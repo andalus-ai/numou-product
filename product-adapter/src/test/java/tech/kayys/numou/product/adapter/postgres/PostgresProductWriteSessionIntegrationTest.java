@@ -79,6 +79,8 @@ class PostgresProductWriteSessionIntegrationTest {
                                         session.appendToOutbox(variant.pullDomainEvents())))))
                 .toCompletableFuture().join();
 
+        assertTrue(variant.isPersisted());
+        assertEquals(0L, variant.version());
         try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
             assertEquals(1, count(statement, "numou_product", "id", product.id().value()));
             assertEquals(1, count(statement, "numou_product_variant", "id", variant.id().value()));
@@ -107,11 +109,25 @@ class PostgresProductWriteSessionIntegrationTest {
                                                 session.appendToOutbox(variant.pullDomainEvents())))))
                 .toCompletableFuture().join());
 
+        assertFalse(variant.isPersisted(), "rolled-back insert must not mark the aggregate persisted");
+        assertEquals(0L, variant.version(), "rolled-back insert must retain revision zero");
         try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
             assertEquals(0, count(statement, "numou_product", "id", product.id().value()));
             assertEquals(0, count(statement, "numou_product_variant", "id", variant.id().value()));
             assertEquals(0, count(statement, "numou_product_variant_attribute", "variant_id", variant.id().value()));
             assertEquals(0, count(statement, "numou_product_outbox", "tenant_id", "tenant-e2e"));
+        }
+
+        // Reuse the exact aggregate instance: retry must issue INSERT, not UPDATE.
+        unitOfWork(event -> new ProductOutboxEventDescriptor("Product", product.id().value(), 1, "{}"))
+                .execute(new ProductExecutionContext("tenant-e2e"), session ->
+                        session.products().save(product).thenCompose(saved -> session.variants().save(variant)))
+                .toCompletableFuture().join();
+        assertTrue(variant.isPersisted());
+        assertEquals(0L, variant.version());
+        try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
+            assertEquals(1, count(statement, "numou_product_variant", "id", variant.id().value()));
+            assertEquals(1, count(statement, "numou_product_variant_attribute", "variant_id", variant.id().value()));
         }
     }
 
