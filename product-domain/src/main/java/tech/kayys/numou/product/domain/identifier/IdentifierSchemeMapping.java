@@ -8,7 +8,7 @@ public final class IdentifierSchemeMapping {
         if (type == null) throw new IllegalArgumentException("Product identifier type cannot be null");
         return switch (type) {
             case INTERNAL_CODE -> IdentifierScheme.INTERNAL_CODE;
-            case GTIN -> IdentifierScheme.GTIN_14;
+            case GTIN -> IdentifierScheme.GTIN;
             case EAN -> IdentifierScheme.GTIN_13;
             case UPC -> IdentifierScheme.GTIN_12;
             case ISBN -> IdentifierScheme.ISBN_13;
