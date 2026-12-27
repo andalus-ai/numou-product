@@ -81,6 +81,20 @@ public final class Product extends AbstractAggregateRoot<ProductId> {
         this.status = ProductStatus.DRAFT;
     }
 
+    /**
+     * Reconstitutes persisted state without raising creation/domain events.
+     * Persistence adapters use this when hydrating an existing aggregate.
+     */
+    public static Product reconstitute(
+            ProductId id, String code, String name, String description,
+            ProductType type, ProductStatus status, List<ProductIdentifier> identifiers
+    ) {
+        Product product = new Product(id, code, name, description, type);
+        product.status = Objects.requireNonNull(status, "Product status cannot be null");
+        product.identifiers.addAll(List.copyOf(identifiers));
+        return product;
+    }
+
     public static Product create(
             ProductId id,
             String code,

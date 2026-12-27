@@ -6,6 +6,8 @@ import tech.kayys.numou.foundation.domain.exception.InvalidStateException;
 import tech.kayys.numou.product.domain.event.ProductVariantActivated;
 import tech.kayys.numou.product.domain.event.ProductVariantArchived;
 import tech.kayys.numou.product.domain.event.ProductVariantCreated;
+import tech.kayys.numou.product.domain.event.ProductVariantAttributeChanged;
+import tech.kayys.numou.product.domain.event.ProductVariantAttributeRemoved;
 import tech.kayys.numou.product.domain.event.ProductVariantDiscontinued;
 import tech.kayys.numou.product.domain.product.ProductId;
 
@@ -51,6 +53,22 @@ public final class ProductVariant
         this.code = requireText(code, "Variant code");
         this.name = requireText(name, "Variant name");
         this.status = VariantStatus.DRAFT;
+    }
+
+    /** Rehydrates persisted state without raising a creation event. */
+    public static ProductVariant reconstitute(
+            ProductVariantId id,
+            ProductId productId,
+            String code,
+            String name,
+            VariantStatus status,
+            List<VariantAttribute> attributes
+    ) {
+        ProductVariant variant = new ProductVariant(id, productId, code, name);
+        variant.status = Objects.requireNonNull(status, "status cannot be null");
+        variant.attributes.addAll(List.copyOf(
+                Objects.requireNonNull(attributes, "attributes cannot be null")));
+        return variant;
     }
 
     public static ProductVariant create(
@@ -139,15 +157,27 @@ public final class ProductVariant
                 "Attribute value"
         );
 
-        VariantAttribute attribute = new VariantAttribute(
-                normalizedCode,
-                normalizedValue
-        );
+        VariantAttribute previous = attributes.stream()
+                .filter(existing -> existing.code().equals(normalizedCode))
+                .findFirst()
+                .orElse(null);
+
+        if (previous != null && previous.value().equals(normalizedValue)) {
+            return;
+        }
 
         attributes.removeIf(existing ->
                 existing.code().equals(normalizedCode));
+        attributes.add(new VariantAttribute(normalizedCode, normalizedValue));
 
-        attributes.add(attribute);
+        raise(new ProductVariantAttributeChanged(
+                UUID.randomUUID(),
+                Instant.now(),
+                id(),
+                normalizedCode,
+                previous == null ? null : previous.value(),
+                normalizedValue
+        ));
     }
 
     public void removeAttribute(String code) {
@@ -155,14 +185,25 @@ public final class ProductVariant
 
         String normalizedCode = requireText(code, "Attribute code");
 
-        boolean removed = attributes.removeIf(existing ->
-                existing.code().equals(normalizedCode));
+        VariantAttribute previous = attributes.stream()
+                .filter(existing -> existing.code().equals(normalizedCode))
+                .findFirst()
+                .orElse(null);
 
-        if (!removed) {
+        if (previous == null) {
             throw new BusinessRuleViolation(
                     "Variant attribute not found: " + normalizedCode
             );
         }
+
+        attributes.remove(previous);
+        raise(new ProductVariantAttributeRemoved(
+                UUID.randomUUID(),
+                Instant.now(),
+                id(),
+                normalizedCode,
+                previous.value()
+        ));
     }
 
     private void ensureMutable() {

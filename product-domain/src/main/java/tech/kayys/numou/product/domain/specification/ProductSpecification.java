@@ -60,8 +60,12 @@ public final class ProductSpecification
     }
 
     public void rename(String newName) {
-        this.name = requireText(newName, "Specification name");
+        String normalized = requireText(newName, "Specification name");
+        if (normalized.equals(name)) {
+            return;
+        }
 
+        name = normalized;
         raiseChanged();
     }
 

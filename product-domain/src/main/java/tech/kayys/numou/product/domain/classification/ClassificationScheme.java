@@ -5,6 +5,7 @@ import tech.kayys.numou.foundation.domain.exception.InvalidStateException;
 import tech.kayys.numou.product.domain.event.ClassificationSchemeActivated;
 import tech.kayys.numou.product.domain.event.ClassificationSchemeArchived;
 import tech.kayys.numou.product.domain.event.ClassificationSchemeCreated;
+import tech.kayys.numou.product.domain.event.ClassificationSchemeRenamed;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -103,7 +104,20 @@ public final class ClassificationScheme
             );
         }
 
-        this.name = requireText(newName, "Classification scheme name");
+        String normalized = requireText(newName, "Classification scheme name");
+        if (normalized.equals(name)) {
+            return;
+        }
+
+        String oldName = name;
+        name = normalized;
+        raise(new ClassificationSchemeRenamed(
+                UUID.randomUUID(),
+                Instant.now(),
+                id(),
+                oldName,
+                normalized
+        ));
     }
 
     private void requireStatus(ClassificationSchemeStatus expected) {

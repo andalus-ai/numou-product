@@ -6,6 +6,8 @@ import tech.kayys.numou.foundation.domain.exception.BusinessRuleViolation;
 import tech.kayys.numou.foundation.domain.exception.InvalidStateException;
 import tech.kayys.numou.product.domain.event.ProductVariantActivated;
 import tech.kayys.numou.product.domain.event.ProductVariantCreated;
+import tech.kayys.numou.product.domain.event.ProductVariantAttributeChanged;
+import tech.kayys.numou.product.domain.event.ProductVariantAttributeRemoved;
 import tech.kayys.numou.product.domain.event.ProductVariantDiscontinued;
 import tech.kayys.numou.product.domain.product.ProductId;
 
@@ -45,6 +47,23 @@ class ProductVariantTest {
         assertEquals(productId, created.productId());
         assertEquals("product.product-variant-created",
                 created.eventType());
+    }
+
+    @Test
+    void reconstitutesPersistedStateWithoutRaisingDomainEvents() {
+        ProductId productId = ProductId.generate();
+        ProductVariantId variantId = ProductVariantId.generate();
+        var attributes = java.util.List.of(new VariantAttribute("color", "BLACK"));
+
+        var variant = ProductVariant.reconstitute(
+                variantId, productId, "COFFEE-BLK", "Black Coffee",
+                VariantStatus.DISCONTINUED, attributes);
+
+        assertEquals(variantId, variant.id());
+        assertEquals(productId, variant.productId());
+        assertEquals(VariantStatus.DISCONTINUED, variant.status());
+        assertEquals(attributes, variant.attributes());
+        assertTrue(variant.pullDomainEvents().isEmpty());
     }
 
     @Test
@@ -95,6 +114,15 @@ class ProductVariantTest {
                         attribute.code().equals("size")
                                 && attribute.value().equals("L"))
         );
+
+        var events = variant.pullDomainEvents();
+        assertEquals(3, events.size());
+        var changed = assertInstanceOf(
+                ProductVariantAttributeChanged.class,
+                events.getLast()
+        );
+        assertEquals("M", changed.previousValue());
+        assertEquals("L", changed.newValue());
     }
 
     @Test
@@ -102,9 +130,27 @@ class ProductVariantTest {
         var variant = newVariant(ProductId.generate());
 
         variant.changeAttribute("color", "BLACK");
+        variant.pullDomainEvents();
+
         variant.removeAttribute("color");
 
         assertTrue(variant.attributes().isEmpty());
+        var removed = assertInstanceOf(
+                ProductVariantAttributeRemoved.class,
+                variant.pullDomainEvents().getFirst()
+        );
+        assertEquals("BLACK", removed.previousValue());
+    }
+
+    @Test
+    void changingAttributeToSameValueIsNoOp() {
+        var variant = newVariant(ProductId.generate());
+        variant.changeAttribute("color", "BLACK");
+        variant.pullDomainEvents();
+
+        variant.changeAttribute("color", "BLACK");
+
+        assertTrue(variant.pullDomainEvents().isEmpty());
     }
 
     @Test

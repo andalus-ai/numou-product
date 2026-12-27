@@ -63,6 +63,20 @@ public final class Sku extends AbstractAggregateRoot<SkuId> {
         this.status = SkuStatus.DRAFT;
     }
 
+    /**
+     * Reconstitutes persisted state without raising creation/domain events.
+     * Persistence adapters use this when hydrating an existing aggregate.
+     */
+    public static Sku reconstitute(
+            SkuId id, ProductId productId, ProductVariantId variantId,
+            String code, String name, SkuStatus status, List<SkuIdentifier> identifiers
+    ) {
+        Sku sku = new Sku(id, productId, variantId, code, name);
+        sku.status = Objects.requireNonNull(status, "SKU status cannot be null");
+        sku.identifiers.addAll(List.copyOf(identifiers));
+        return sku;
+    }
+
     public static Sku create(
             SkuId id,
             ProductId productId,

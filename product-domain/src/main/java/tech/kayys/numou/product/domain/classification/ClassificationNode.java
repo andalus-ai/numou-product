@@ -7,6 +7,7 @@ import tech.kayys.numou.product.domain.event.ClassificationNodeArchived;
 import tech.kayys.numou.product.domain.event.ClassificationNodeCreated;
 import tech.kayys.numou.product.domain.event.ClassificationNodeMoved;
 import tech.kayys.numou.product.domain.event.ClassificationNodeRenamed;
+import tech.kayys.numou.product.domain.event.ClassificationNodeSortOrderChanged;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -143,7 +144,19 @@ public final class ClassificationNode
     public void changeSortOrder(int newSortOrder) {
         ensureActive();
 
-        this.sortOrder = newSortOrder;
+        if (sortOrder == newSortOrder) {
+            return;
+        }
+
+        int oldSortOrder = sortOrder;
+        sortOrder = newSortOrder;
+        raise(new ClassificationNodeSortOrderChanged(
+                UUID.randomUUID(),
+                Instant.now(),
+                id(),
+                oldSortOrder,
+                newSortOrder
+        ));
     }
 
     public void archive() {
