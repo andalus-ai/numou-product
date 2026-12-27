@@ -24,6 +24,6 @@ public final class ActivateVariantTransactionalHandler
     public Uni<Result<ProductVariantId>> handle(ActivateVariantCommand command) {
         Objects.requireNonNull(command);
         return TransactionalVariantMutation.execute(
-                command.variantId(), contexts, unitOfWork, variant -> variant.activate(););
+                command.variantId(), contexts, unitOfWork, variant -> variant.activate());
     }
 }
