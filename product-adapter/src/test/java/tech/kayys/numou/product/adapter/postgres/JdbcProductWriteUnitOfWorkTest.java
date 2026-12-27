@@ -3,6 +3,7 @@ package tech.kayys.numou.product.adapter.postgres;
 import org.junit.jupiter.api.Test;
 import tech.kayys.numou.product.spi.port.ProductExecutionContext;
 import tech.kayys.numou.product.spi.port.ProductWriteSession;
+import tech.kayys.numou.product.spi.port.ProductTransactionSynchronization;
 
 import javax.sql.DataSource;
 import java.lang.reflect.Proxy;
@@ -88,6 +89,8 @@ class JdbcProductWriteUnitOfWorkTest {
         ProductWriteSession session = new ProductWriteSession() {
             @Override public tech.kayys.numou.product.spi.port.ProductRepository products() { return null; }
             @Override public tech.kayys.numou.product.spi.port.SkuRepository skus() { return null; }
+            @Override public tech.kayys.numou.product.spi.port.ProductVariantRepository variants() { return null; }
+            @Override public ProductTransactionSynchronization synchronization() { return new JdbcProductTransactionSynchronization(); }
             @Override public tech.kayys.numou.product.spi.port.IdentifierUniquenessRepository identifierClaims() { return null; }
             @Override public CompletionStage<Void> appendToOutbox(
                     java.util.List<tech.kayys.numou.foundation.domain.event.DomainEvent> events) {
