@@ -6,6 +6,7 @@ import tech.kayys.numou.product.domain.variant.ProductVariantId;
 import tech.kayys.numou.product.domain.variant.VariantAttribute;
 import tech.kayys.numou.product.domain.variant.VariantStatus;
 import tech.kayys.numou.product.spi.port.ProductVariantRepository;
+import tech.kayys.numou.product.spi.exception.ProductVariantConcurrentModificationException;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
