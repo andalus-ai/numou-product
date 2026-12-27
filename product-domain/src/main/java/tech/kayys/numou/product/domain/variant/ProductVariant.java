@@ -55,6 +55,22 @@ public final class ProductVariant
         this.status = VariantStatus.DRAFT;
     }
 
+    /** Rehydrates persisted state without raising a creation event. */
+    public static ProductVariant reconstitute(
+            ProductVariantId id,
+            ProductId productId,
+            String code,
+            String name,
+            VariantStatus status,
+            List<VariantAttribute> attributes
+    ) {
+        ProductVariant variant = new ProductVariant(id, productId, code, name);
+        variant.status = Objects.requireNonNull(status, "status cannot be null");
+        variant.attributes.addAll(List.copyOf(
+                Objects.requireNonNull(attributes, "attributes cannot be null")));
+        return variant;
+    }
+
     public static ProductVariant create(
             ProductVariantId id,
             ProductId productId,
