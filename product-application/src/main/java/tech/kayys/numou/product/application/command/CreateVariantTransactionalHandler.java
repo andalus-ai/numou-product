@@ -12,6 +12,8 @@ import tech.kayys.numou.product.spi.port.ProductWriteUnitOfWork;
 
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import tech.kayys.numou.product.spi.exception.ProductVariantCodeAlreadyExistsException;
 
 public final class CreateVariantTransactionalHandler
         implements CommandHandler<CreateVariantCommand, Result<ProductVariantId>> {
@@ -34,7 +36,17 @@ public final class CreateVariantTransactionalHandler
     public Uni<Result<ProductVariantId>> handle(CreateVariantCommand command) {
         Objects.requireNonNull(command);
         return Uni.createFrom().completionStage(contexts.current().thenCompose(context ->
-                unitOfWork.execute(context, session -> create(session, command))));
+                unitOfWork.execute(context, session -> create(session, command))
+                        .exceptionally(failure -> {
+                            Throwable cause = failure;
+                            while (cause instanceof CompletionException && cause.getCause() != null) {
+                                cause = cause.getCause();
+                            }
+                            if (cause instanceof ProductVariantCodeAlreadyExistsException) {
+                                return Result.failure(CODE_EXISTS);
+                            }
+                            throw new CompletionException(cause);
+                        })));
     }
 
     private java.util.concurrent.CompletionStage<Result<ProductVariantId>> create(
