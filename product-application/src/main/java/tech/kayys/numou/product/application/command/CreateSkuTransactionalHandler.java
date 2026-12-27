@@ -19,9 +19,8 @@ import java.util.concurrent.CompletionStage;
 /**
  * Creates a SKU through one trusted, tenant-scoped transaction.
  *
- * <p>Variant-bearing creation is deliberately rejected until variant
- * persistence is part of ProductWriteSession. The legacy handler remains
- * available for deployments that still use the variant repository.</p>
+ * <p>Optional variants are resolved through the same tenant-bound write
+ * session and must belong to the Product named by the command.</p>
  */
 public final class CreateSkuTransactionalHandler
         implements CommandHandler<CreateSkuCommand, Result<SkuId>> {
