@@ -74,33 +74,30 @@ public final class JdbcProductWriteUnitOfWork implements ProductWriteUnitOfWork 
             JdbcProductTransactionSynchronization synchronization, T value,
             Throwable operationFailure, CompletableFuture<T> result) {
         Throwable failure = unwrap(operationFailure);
-        boolean committed = false;
-        try {
-            if (failure == null) {
+        if (failure == null) {
+            try {
                 connection.commit();
-                committed = true;
-                // Commit is durable now. Callback failure must never trigger rollback.
-                synchronization.committed();
-            } else {
-                rollback(connection, failure);
-                synchronization.rolledBack();
-            }
-        } catch (Throwable transactionFailure) {
-            if (!committed) {
-                if (failure == null) failure = transactionFailure;
-                else failure.addSuppressed(transactionFailure);
+            } catch (Throwable commitFailure) {
+                failure = commitFailure;
                 rollback(connection, failure);
                 try { synchronization.rolledBack(); }
                 catch (Throwable callbackFailure) { failure.addSuppressed(callbackFailure); }
-            } else {
-                failure = transactionFailure;
             }
-        } finally {
-            try { connection.close(); }
-            catch (Throwable closeFailure) {
-                if (failure == null) failure = closeFailure;
-                else failure.addSuppressed(closeFailure);
+            if (failure == null) {
+                // The database is durable. Never attempt rollback after this point.
+                try { synchronization.committed(); }
+                catch (Throwable callbackFailure) { failure = callbackFailure; }
             }
+        } else {
+            rollback(connection, failure);
+            try { synchronization.rolledBack(); }
+            catch (Throwable callbackFailure) { failure.addSuppressed(callbackFailure); }
+        }
+
+        try { connection.close(); }
+        catch (Throwable closeFailure) {
+            if (failure == null) failure = closeFailure;
+            else failure.addSuppressed(closeFailure);
         }
         if (failure == null) result.complete(value);
         else result.completeExceptionally(failure);
