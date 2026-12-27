@@ -6,6 +6,7 @@ import tech.kayys.numou.foundation.application.result.Result;
 import tech.kayys.numou.product.domain.variant.ProductVariant;
 import tech.kayys.numou.product.domain.variant.ProductVariantId;
 import tech.kayys.numou.product.spi.exception.ProductVariantConcurrentModificationException;
+import tech.kayys.numou.product.spi.exception.ProductVariantCodeAlreadyExistsException;
 import tech.kayys.numou.product.spi.port.ProductExecutionContextProvider;
 import tech.kayys.numou.product.spi.port.ProductWriteUnitOfWork;
 
@@ -23,6 +24,9 @@ final class TransactionalVariantMutation {
     private static final ApplicationError CONCURRENT_MODIFICATION =
             ApplicationError.of("PRODUCT_VARIANT_CONCURRENT_MODIFICATION",
                     "Product variant changed during this operation; reload and retry");
+    private static final ApplicationError CODE_ALREADY_EXISTS =
+            ApplicationError.of("PRODUCT_VARIANT_CODE_ALREADY_EXISTS",
+                    "A variant with this code already exists for the Product");
 
     private TransactionalVariantMutation() { }
 
@@ -54,6 +58,9 @@ final class TransactionalVariantMutation {
                             }
                             if (cause instanceof ProductVariantConcurrentModificationException) {
                                 return Result.failure(CONCURRENT_MODIFICATION);
+                            }
+                            if (cause instanceof ProductVariantCodeAlreadyExistsException) {
+                                return Result.failure(CODE_ALREADY_EXISTS);
                             }
                             throw new CompletionException(cause);
                         })));
