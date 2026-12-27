@@ -2,7 +2,7 @@ package tech.kayys.numou.product.domain.identifier;
 
 /** Stable product identifier schemes; distinct from machine-readable symbologies. */
 public enum IdentifierScheme {
-    INTERNAL_CODE(false), GTIN_8(true), GTIN_12(true), GTIN_13(true), GTIN_14(true),
+    INTERNAL_CODE(false), GTIN(true), GTIN_8(true), GTIN_12(true), GTIN_13(true), GTIN_14(true),
     ISBN_10(true), ISBN_13(true), MANUFACTURER_PART_NUMBER(false),
     SUPPLIER_CODE(false), LEGACY_CODE(false), EXTERNAL_CODE(false), CUSTOM(false);
 
@@ -23,6 +23,7 @@ public enum IdentifierScheme {
     public void validate(String submitted) {
         String value = normalize(submitted);
         switch (this) {
+            case GTIN -> validateGtinAnyLength(value);
             case GTIN_8 -> validateGtin(value, 8);
             case GTIN_12 -> validateGtin(value, 12);
             case GTIN_13, ISBN_13 -> validateGtin(value, 13);
@@ -30,6 +31,12 @@ public enum IdentifierScheme {
             case ISBN_10 -> validateIsbn10(value);
             default -> { }
         }
+    }
+
+    private static void validateGtinAnyLength(String value) {
+        if (value.length() != 8 && value.length() != 12 && value.length() != 13 && value.length() != 14)
+            throw new IllegalArgumentException("GTIN must contain 8, 12, 13, or 14 digits");
+        validateGtin(value, value.length());
     }
 
     private static void validateGtin(String value, int length) {
