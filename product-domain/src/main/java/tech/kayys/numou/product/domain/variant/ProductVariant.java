@@ -9,6 +9,7 @@ import tech.kayys.numou.product.domain.event.ProductVariantCreated;
 import tech.kayys.numou.product.domain.event.ProductVariantAttributeChanged;
 import tech.kayys.numou.product.domain.event.ProductVariantAttributeRemoved;
 import tech.kayys.numou.product.domain.event.ProductVariantDiscontinued;
+import tech.kayys.numou.product.domain.event.ProductVariantDetailsChanged;
 import tech.kayys.numou.product.domain.product.ProductId;
 
 import java.time.Instant;
@@ -119,6 +120,23 @@ public final class ProductVariant
         );
 
         return variant;
+    }
+
+    /** Updates canonical variant identity while preserving its stable ID. */
+    public void changeDetails(String newCode, String newName) {
+        ensureMutable();
+        String normalizedCode = requireText(newCode, "Variant code");
+        String normalizedName = requireText(newName, "Variant name");
+        if (normalizedCode.equals(code) && normalizedName.equals(name)) {
+            return;
+        }
+        String previousCode = code;
+        String previousName = name;
+        code = normalizedCode;
+        name = normalizedName;
+        raise(new ProductVariantDetailsChanged(
+                UUID.randomUUID(), Instant.now(), id(),
+                previousCode, normalizedCode, previousName, normalizedName));
     }
 
     public void activate() {
