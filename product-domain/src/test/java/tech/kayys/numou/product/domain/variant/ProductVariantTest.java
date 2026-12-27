@@ -12,6 +12,7 @@ import tech.kayys.numou.product.domain.event.ProductVariantDiscontinued;
 import tech.kayys.numou.product.domain.product.ProductId;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,6 +39,8 @@ class ProductVariantTest {
         assertEquals("COFFEE-M", variant.code());
         assertEquals("Coffee Medium", variant.name());
         assertEquals(VariantStatus.DRAFT, variant.status());
+        assertEquals(0L, variant.version());
+        assertFalse(variant.isPersisted());
 
         var created = assertInstanceOf(
                 ProductVariantCreated.class,
@@ -63,6 +66,7 @@ class ProductVariantTest {
         assertEquals(productId, variant.productId());
         assertEquals(VariantStatus.DISCONTINUED, variant.status());
         assertEquals(attributes, variant.attributes());
+        assertTrue(variant.isPersisted());
         assertTrue(variant.pullDomainEvents().isEmpty());
     }
 
