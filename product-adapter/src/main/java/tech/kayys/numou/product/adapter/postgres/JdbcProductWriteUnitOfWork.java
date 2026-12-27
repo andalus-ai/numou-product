@@ -52,11 +52,12 @@ public final class JdbcProductWriteUnitOfWork implements ProductWriteUnitOfWork 
             return finish(connection, synchronization, null, failure);
         }
 
+        final Connection transactionConnection = connection;
         CompletableFuture<T> result = new CompletableFuture<>();
         AtomicBoolean finished = new AtomicBoolean();
         operation.whenComplete((value, failure) -> {
             if (finished.compareAndSet(false, true)) {
-                completeTransaction(connection, synchronization, value, failure, result);
+                completeTransaction(transactionConnection, synchronization, value, failure, result);
             }
         });
         return result;
