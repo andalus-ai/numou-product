@@ -83,7 +83,7 @@ class PostgresProductWriteSessionIntegrationTest {
             assertEquals(1, count(statement, "numou_product", "id", product.id().value()));
             assertEquals(1, count(statement, "numou_product_variant", "id", variant.id().value()));
             assertEquals(1, count(statement, "numou_product_variant_attribute", "variant_id", variant.id().value()));
-            assertEquals(2, count(statement, "numou_product_outbox", "tenant_id", "tenant-e2e"));
+            assertEquals(3, count(statement, "numou_product_outbox", "tenant_id", "tenant-e2e"));
         }
     }
 
