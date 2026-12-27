@@ -40,6 +40,8 @@ public final class ProductVariant
     /** Persistence revision used to reject stale concurrent writes. */
     private long version;
 
+    private boolean persisted;
+
     private ProductVariant(
             ProductVariantId id,
             ProductId productId,
@@ -88,6 +90,7 @@ public final class ProductVariant
         variant.attributes.addAll(List.copyOf(
                 Objects.requireNonNull(attributes, "attributes cannot be null")));
         variant.version = version;
+        variant.persisted = true;
         return variant;
     }
 
@@ -281,11 +284,23 @@ public final class ProductVariant
         return version;
     }
 
-    /**
-     * Advances the in-memory persistence revision after a successful conditional
-     * update. Inserts retain revision zero.
-     */
+    public boolean isPersisted() {
+        return persisted;
+    }
+
+    /** Marks a successful first insert at revision zero. */
+    public void markPersistedInsert() {
+        if (persisted) {
+            throw new IllegalStateException("Variant is already persisted");
+        }
+        persisted = true;
+    }
+
+    /** Advances the revision after a successful conditional update. */
     public void markPersistedUpdate() {
+        if (!persisted) {
+            throw new IllegalStateException("Variant must be inserted before it is updated");
+        }
         version = Math.addExact(version, 1L);
     }
 }
