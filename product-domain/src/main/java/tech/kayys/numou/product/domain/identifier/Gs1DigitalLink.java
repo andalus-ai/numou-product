@@ -35,12 +35,8 @@ public record Gs1DigitalLink(IdentifierValue gtin, URI uri) {
         IdentifierValue value = IdentifierValue.of(IdentifierScheme.GTIN, submittedGtin);
         URI base = normalizeResolver(resolverBase);
         try {
-            URI link = new URI(base.getScheme(), null, base.getHost(), base.getPort(),
-                    base.getRawPath() + "/" + PRIMARY_KEY_AI + "/" + value.normalizedValue(),
-                    null, null);
+            URI link = URI.create(base.toASCIIString() + "/" + PRIMARY_KEY_AI + "/" + value.normalizedValue());
             return new Gs1DigitalLink(value, link);
-        } catch (URISyntaxException failure) {
-            throw new IllegalArgumentException("Unable to create GS1 Digital Link URI", failure);
         }
     }
 
