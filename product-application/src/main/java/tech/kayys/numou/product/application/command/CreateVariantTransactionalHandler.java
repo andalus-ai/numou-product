@@ -5,6 +5,7 @@ import tech.kayys.numou.foundation.application.command.CommandHandler;
 import tech.kayys.numou.foundation.application.result.ApplicationError;
 import tech.kayys.numou.foundation.application.result.Result;
 import tech.kayys.numou.product.domain.variant.ProductVariant;
+import tech.kayys.numou.product.domain.product.ProductStatus;
 import tech.kayys.numou.product.domain.variant.ProductVariantId;
 import tech.kayys.numou.product.spi.port.ProductExecutionContextProvider;
 import tech.kayys.numou.product.spi.port.ProductWriteSession;
@@ -19,6 +20,9 @@ public final class CreateVariantTransactionalHandler
         implements CommandHandler<CreateVariantCommand, Result<ProductVariantId>> {
     private static final ApplicationError PRODUCT_NOT_FOUND =
             ApplicationError.of("PRODUCT_NOT_FOUND", "Product does not exist");
+    private static final ApplicationError PRODUCT_NOT_AVAILABLE =
+            ApplicationError.of("PRODUCT_NOT_AVAILABLE",
+                    "A discontinued or archived Product cannot receive new variants");
     private static final ApplicationError CODE_EXISTS =
             ApplicationError.of("PRODUCT_VARIANT_CODE_ALREADY_EXISTS",
                     "A variant with this code already exists for the Product");
@@ -54,6 +58,10 @@ public final class CreateVariantTransactionalHandler
         return session.products().findById(command.productId()).thenCompose(product -> {
             if (product.isEmpty()) {
                 return CompletableFuture.completedFuture(Result.failure(PRODUCT_NOT_FOUND));
+            }
+            if (product.get().status() == ProductStatus.DISCONTINUED
+                    || product.get().status() == ProductStatus.ARCHIVED) {
+                return CompletableFuture.completedFuture(Result.failure(PRODUCT_NOT_AVAILABLE));
             }
             return session.variants().findByProductId(command.productId()).thenCompose(existing -> {
                 boolean duplicate = existing.stream()
