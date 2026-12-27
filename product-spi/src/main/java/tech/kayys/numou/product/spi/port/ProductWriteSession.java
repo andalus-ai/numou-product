@@ -20,6 +20,8 @@ public interface ProductWriteSession {
 
     SkuRepository skus();
 
+    ProductVariantRepository variants();
+
     IdentifierUniquenessRepository identifierClaims();
 
     /**
