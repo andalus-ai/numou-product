@@ -50,6 +50,23 @@ class ProductVariantTest {
     }
 
     @Test
+    void reconstitutesPersistedStateWithoutRaisingDomainEvents() {
+        ProductId productId = ProductId.generate();
+        ProductVariantId variantId = ProductVariantId.generate();
+        var attributes = java.util.List.of(new VariantAttribute("color", "BLACK"));
+
+        var variant = ProductVariant.reconstitute(
+                variantId, productId, "COFFEE-BLK", "Black Coffee",
+                VariantStatus.DISCONTINUED, attributes);
+
+        assertEquals(variantId, variant.id());
+        assertEquals(productId, variant.productId());
+        assertEquals(VariantStatus.DISCONTINUED, variant.status());
+        assertEquals(attributes, variant.attributes());
+        assertTrue(variant.pullDomainEvents().isEmpty());
+    }
+
+    @Test
     void followsVariantLifecycle() {
         var variant = newVariant(ProductId.generate());
 
