@@ -67,6 +67,32 @@ class ProductVariantTest {
     }
 
     @Test
+    void preservesAndAdvancesOptimisticLockRevision() {
+        ProductVariantId variantId = ProductVariantId.generate();
+        ProductId productId = ProductId.generate();
+
+        var variant = ProductVariant.reconstitute(
+                variantId, productId, "COFFEE-M", "Coffee Medium",
+                VariantStatus.DRAFT, java.util.List.of(), 7L);
+
+        assertEquals(7L, variant.version());
+        assertTrue(variant.pullDomainEvents().isEmpty());
+
+        variant.markPersistedUpdate();
+
+        assertEquals(8L, variant.version());
+    }
+
+    @Test
+    void rejectsNegativeOptimisticLockRevision() {
+        assertThrows(IllegalArgumentException.class, () ->
+                ProductVariant.reconstitute(
+                        ProductVariantId.generate(), ProductId.generate(),
+                        "COFFEE-M", "Coffee Medium", VariantStatus.DRAFT,
+                        java.util.List.of(), -1L));
+    }
+
+    @Test
     void followsVariantLifecycle() {
         var variant = newVariant(ProductId.generate());
 
