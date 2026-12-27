@@ -18,6 +18,7 @@ public final class PostgresJdbcProductWriteSessionFactory implements JdbcProduct
         return new PostgresProductWriteSession(
                 new PostgresProductRepository(connection, context.tenantId()),
                 new PostgresSkuRepository(connection, context.tenantId()),
+                new PostgresProductVariantRepository(connection, context.tenantId()),
                 new PostgresIdentifierUniquenessRepository(connection),
                 new PostgresProductOutboxAppender(connection, context, eventMapper));
     }
