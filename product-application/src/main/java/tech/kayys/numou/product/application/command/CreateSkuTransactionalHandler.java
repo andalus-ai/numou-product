@@ -6,6 +6,8 @@ import tech.kayys.numou.foundation.application.result.ApplicationError;
 import tech.kayys.numou.foundation.application.result.Result;
 import tech.kayys.numou.product.domain.sku.Sku;
 import tech.kayys.numou.product.domain.sku.SkuId;
+import tech.kayys.numou.product.domain.product.ProductStatus;
+import tech.kayys.numou.product.domain.variant.VariantStatus;
 import tech.kayys.numou.product.spi.port.ProductExecutionContext;
 import tech.kayys.numou.product.spi.port.ProductExecutionContextProvider;
 import tech.kayys.numou.product.spi.port.ProductWriteSession;
@@ -29,6 +31,12 @@ public final class CreateSkuTransactionalHandler
             ApplicationError.of("PRODUCT_NOT_FOUND", "Product does not exist");
     private static final ApplicationError VARIANT_NOT_FOUND =
             ApplicationError.of("PRODUCT_VARIANT_NOT_FOUND", "Variant does not exist for this product");
+    private static final ApplicationError PRODUCT_NOT_AVAILABLE =
+            ApplicationError.of("PRODUCT_NOT_AVAILABLE",
+                    "A discontinued or archived Product cannot receive new SKUs");
+    private static final ApplicationError VARIANT_NOT_AVAILABLE =
+            ApplicationError.of("PRODUCT_VARIANT_NOT_AVAILABLE",
+                    "A discontinued or archived Product Variant cannot receive new SKUs");
     private static final ApplicationError CODE_ALREADY_EXISTS =
             ApplicationError.of(
                     "SKU_CODE_ALREADY_EXISTS",
@@ -68,6 +76,10 @@ public final class CreateSkuTransactionalHandler
             if (product.isEmpty()) {
                 return CompletableFuture.completedFuture(Result.failure(PRODUCT_NOT_FOUND));
             }
+            if (product.get().status() == ProductStatus.DISCONTINUED
+                    || product.get().status() == ProductStatus.ARCHIVED) {
+                return CompletableFuture.completedFuture(Result.failure(PRODUCT_NOT_AVAILABLE));
+            }
 
             CompletionStage<Boolean> variantValid;
             if (command.variantId() == null) {
@@ -75,11 +87,17 @@ public final class CreateSkuTransactionalHandler
             } else {
                 variantValid = session.variants().findById(command.variantId())
                         .thenApply(found -> found.isPresent()
-                                && found.get().productId().equals(command.productId()));
+                                && found.get().productId().equals(command.productId())
+                                && found.get().status() != VariantStatus.DISCONTINUED
+                                && found.get().status() != VariantStatus.ARCHIVED);
             }
             return variantValid.thenCompose(valid -> {
                 if (!valid) {
-                    return CompletableFuture.completedFuture(Result.failure(VARIANT_NOT_FOUND));
+                    return session.variants().findById(command.variantId())
+                            .thenApply(found -> found.isPresent()
+                                    && found.get().productId().equals(command.productId())
+                                    ? Result.failure(VARIANT_NOT_AVAILABLE)
+                                    : Result.failure(VARIANT_NOT_FOUND));
                 }
                 Sku sku = Sku.create(
                         SkuId.generate(),

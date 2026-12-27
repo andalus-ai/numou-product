@@ -5,11 +5,14 @@ import tech.kayys.numou.foundation.application.result.ApplicationError;
 import tech.kayys.numou.foundation.application.result.Result;
 import tech.kayys.numou.product.domain.variant.ProductVariant;
 import tech.kayys.numou.product.domain.variant.ProductVariantId;
+import tech.kayys.numou.product.spi.exception.ProductVariantConcurrentModificationException;
+import tech.kayys.numou.product.spi.exception.ProductVariantCodeAlreadyExistsException;
 import tech.kayys.numou.product.spi.port.ProductExecutionContextProvider;
 import tech.kayys.numou.product.spi.port.ProductWriteUnitOfWork;
 
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 
 /** Shared transaction/outbox boundary for Product Variant mutations. */
@@ -18,6 +21,12 @@ final class TransactionalVariantMutation {
             ApplicationError.of("PRODUCT_VARIANT_NOT_FOUND", "Product variant does not exist");
     private static final ApplicationError INVALID_STATE =
             ApplicationError.of("PRODUCT_VARIANT_INVALID_STATE", "Product variant transition is invalid");
+    private static final ApplicationError CONCURRENT_MODIFICATION =
+            ApplicationError.of("PRODUCT_VARIANT_CONCURRENT_MODIFICATION",
+                    "Product variant changed during this operation; reload and retry");
+    private static final ApplicationError CODE_ALREADY_EXISTS =
+            ApplicationError.of("PRODUCT_VARIANT_CODE_ALREADY_EXISTS",
+                    "A variant with this code already exists for the Product");
 
     private TransactionalVariantMutation() { }
 
@@ -42,6 +51,18 @@ final class TransactionalVariantMutation {
                             return session.variants().save(variant).thenCompose(saved ->
                                     session.appendToOutbox(saved.pullDomainEvents())
                                             .thenApply(ignored -> Result.success(saved.id())));
-                        }))));
+                        })).exceptionally(failure -> {
+                            Throwable cause = failure;
+                            while (cause instanceof CompletionException && cause.getCause() != null) {
+                                cause = cause.getCause();
+                            }
+                            if (cause instanceof ProductVariantConcurrentModificationException) {
+                                return Result.failure(CONCURRENT_MODIFICATION);
+                            }
+                            if (cause instanceof ProductVariantCodeAlreadyExistsException) {
+                                return Result.failure(CODE_ALREADY_EXISTS);
+                            }
+                            throw new CompletionException(cause);
+                        })));
     }
 }

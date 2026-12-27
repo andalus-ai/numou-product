@@ -24,6 +24,6 @@ public final class DiscontinueVariantTransactionalHandler
     public Uni<Result<ProductVariantId>> handle(DiscontinueVariantCommand command) {
         Objects.requireNonNull(command);
         return TransactionalVariantMutation.execute(
-                command.variantId(), contexts, unitOfWork, variant -> variant.discontinue(););
+                command.variantId(), contexts, unitOfWork, variant -> variant.discontinue());
     }
 }

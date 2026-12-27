@@ -24,6 +24,7 @@ public final class RemoveVariantAttributeTransactionalHandler
     public Uni<Result<ProductVariantId>> handle(RemoveVariantAttributeCommand command) {
         Objects.requireNonNull(command);
         return TransactionalVariantMutation.execute(
-                command.variantId(), contexts, unitOfWork, variant -> variant.removeAttribute(command.code()););
+                command.variantId(), contexts, unitOfWork,
+                variant -> variant.removeAttribute(command.code()));
     }
 }

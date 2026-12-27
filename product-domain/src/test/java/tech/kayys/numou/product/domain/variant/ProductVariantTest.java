@@ -9,9 +9,11 @@ import tech.kayys.numou.product.domain.event.ProductVariantCreated;
 import tech.kayys.numou.product.domain.event.ProductVariantAttributeChanged;
 import tech.kayys.numou.product.domain.event.ProductVariantAttributeRemoved;
 import tech.kayys.numou.product.domain.event.ProductVariantDiscontinued;
+import tech.kayys.numou.product.domain.event.ProductVariantDetailsChanged;
 import tech.kayys.numou.product.domain.product.ProductId;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,6 +40,8 @@ class ProductVariantTest {
         assertEquals("COFFEE-M", variant.code());
         assertEquals("Coffee Medium", variant.name());
         assertEquals(VariantStatus.DRAFT, variant.status());
+        assertEquals(0L, variant.version());
+        assertFalse(variant.isPersisted());
 
         var created = assertInstanceOf(
                 ProductVariantCreated.class,
@@ -47,6 +51,45 @@ class ProductVariantTest {
         assertEquals(productId, created.productId());
         assertEquals("product.product-variant-created",
                 created.eventType());
+    }
+
+    @Test
+    void changesCanonicalCodeAndNameWithDomainEvent() {
+        var variant = newVariant(ProductId.generate());
+        variant.pullDomainEvents();
+
+        variant.changeDetails(" COFFEE-L ", " Coffee Large ");
+
+        assertEquals("COFFEE-L", variant.code());
+        assertEquals("Coffee Large", variant.name());
+        var changed = assertInstanceOf(
+                ProductVariantDetailsChanged.class,
+                variant.pullDomainEvents().getFirst());
+        assertEquals("COFFEE-M", changed.previousCode());
+        assertEquals("COFFEE-L", changed.newCode());
+        assertEquals("Coffee Medium", changed.previousName());
+        assertEquals("Coffee Large", changed.newName());
+    }
+
+    @Test
+    void changingVariantDetailsToSameValuesIsNoOp() {
+        var variant = newVariant(ProductId.generate());
+        variant.pullDomainEvents();
+
+        variant.changeDetails("COFFEE-M", "Coffee Medium");
+
+        assertTrue(variant.pullDomainEvents().isEmpty());
+    }
+
+    @Test
+    void archivedVariantCannotChangeCanonicalDetails() {
+        var variant = newVariant(ProductId.generate());
+        variant.activate();
+        variant.discontinue();
+        variant.archive();
+
+        assertThrows(InvalidStateException.class,
+                () -> variant.changeDetails("COFFEE-X", "Coffee X"));
     }
 
     @Test
@@ -63,7 +106,34 @@ class ProductVariantTest {
         assertEquals(productId, variant.productId());
         assertEquals(VariantStatus.DISCONTINUED, variant.status());
         assertEquals(attributes, variant.attributes());
+        assertTrue(variant.isPersisted());
         assertTrue(variant.pullDomainEvents().isEmpty());
+    }
+
+    @Test
+    void preservesAndAdvancesOptimisticLockRevision() {
+        ProductVariantId variantId = ProductVariantId.generate();
+        ProductId productId = ProductId.generate();
+
+        var variant = ProductVariant.reconstitute(
+                variantId, productId, "COFFEE-M", "Coffee Medium",
+                VariantStatus.DRAFT, java.util.List.of(), 7L);
+
+        assertEquals(7L, variant.version());
+        assertTrue(variant.pullDomainEvents().isEmpty());
+
+        variant.markPersistedUpdate();
+
+        assertEquals(8L, variant.version());
+    }
+
+    @Test
+    void rejectsNegativeOptimisticLockRevision() {
+        assertThrows(IllegalArgumentException.class, () ->
+                ProductVariant.reconstitute(
+                        ProductVariantId.generate(), ProductId.generate(),
+                        "COFFEE-M", "Coffee Medium", VariantStatus.DRAFT,
+                        java.util.List.of(), -1L));
     }
 
     @Test

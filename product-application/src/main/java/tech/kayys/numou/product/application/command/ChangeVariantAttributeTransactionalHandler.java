@@ -24,6 +24,7 @@ public final class ChangeVariantAttributeTransactionalHandler
     public Uni<Result<ProductVariantId>> handle(ChangeVariantAttributeCommand command) {
         Objects.requireNonNull(command);
         return TransactionalVariantMutation.execute(
-                command.variantId(), contexts, unitOfWork, variant -> variant.changeAttribute(command.code(), command.value()););
+                command.variantId(), contexts, unitOfWork,
+                variant -> variant.changeAttribute(command.code(), command.value()));
     }
 }

@@ -24,6 +24,6 @@ public final class ArchiveVariantTransactionalHandler
     public Uni<Result<ProductVariantId>> handle(ArchiveVariantCommand command) {
         Objects.requireNonNull(command);
         return TransactionalVariantMutation.execute(
-                command.variantId(), contexts, unitOfWork, variant -> variant.archive(););
+                command.variantId(), contexts, unitOfWork, variant -> variant.archive());
     }
 }

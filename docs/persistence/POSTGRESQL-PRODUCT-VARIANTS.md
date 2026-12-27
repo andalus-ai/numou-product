@@ -25,11 +25,20 @@ appends therefore share the same transaction when accessed through
   by a SKU is restricted by the SKU foreign key. The lifecycle should normally
   use DISCONTINUED/ARCHIVED rather than physical deletion.
 
-## Hydration
+## Hydration and optimistic locking
 
-`ProductVariant.reconstitute` restores lifecycle state and attributes without
-raising a creation or mutation event. Repository hydration is not a domain
-command and must not create outbox records.
+`ProductVariant.reconstitute` restores lifecycle state, attributes, and the
+stored persistence revision without raising a creation or mutation event.
+Repository hydration is not a domain command and must not create outbox records.
+
+V5 adds a non-negative `version` column, defaulting existing rows to zero.
+New variants are inserted at revision zero. Updates use a conditional
+`UPDATE ... WHERE tenant_id=? AND id=? AND version=?` and increment the
+revision in the same statement. A stale revision raises
+`ProductVariantConcurrentModificationException`; transactional mutation
+handlers return `PRODUCT_VARIANT_CONCURRENT_MODIFICATION` so clients can
+reload and retry. Attribute replacement occurs only after the conditional
+aggregate update succeeds and remains in the same transaction.
 
 ## Runtime constraints
 
@@ -41,8 +50,8 @@ the unit-of-work callback completes.
 
 ## Migration
 
-Apply V3 after V1 and V2. Existing SKU rows with non-null `variant_id` must
-have a matching variant row before V3 is applied; otherwise the new foreign
-key will correctly reject the migration. The migration intentionally does
-not synthesize variants from dangling UUID references. Reconcile such rows
-before rollout.
+Apply V3 after V1 and V2, V4 after V3, and V5 after V4. Existing SKU rows with
+non-null `variant_id` must have a matching variant row before V3 is applied;
+otherwise the new foreign key will correctly reject the migration. The
+migration intentionally does not synthesize variants from dangling UUID
+references. Reconcile such rows before rollout.

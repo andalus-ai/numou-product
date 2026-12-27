@@ -9,6 +9,7 @@ import tech.kayys.numou.product.domain.event.ProductVariantCreated;
 import tech.kayys.numou.product.domain.event.ProductVariantAttributeChanged;
 import tech.kayys.numou.product.domain.event.ProductVariantAttributeRemoved;
 import tech.kayys.numou.product.domain.event.ProductVariantDiscontinued;
+import tech.kayys.numou.product.domain.event.ProductVariantDetailsChanged;
 import tech.kayys.numou.product.domain.product.ProductId;
 
 import java.time.Instant;
@@ -37,6 +38,11 @@ public final class ProductVariant
 
     private VariantStatus status;
 
+    /** Persistence revision used to reject stale concurrent writes. */
+    private long version;
+
+    private boolean persisted;
+
     private ProductVariant(
             ProductVariantId id,
             ProductId productId,
@@ -64,10 +70,28 @@ public final class ProductVariant
             VariantStatus status,
             List<VariantAttribute> attributes
     ) {
+        return reconstitute(id, productId, code, name, status, attributes, 0L);
+    }
+
+    /** Rehydrates persisted state including its optimistic-lock revision. */
+    public static ProductVariant reconstitute(
+            ProductVariantId id,
+            ProductId productId,
+            String code,
+            String name,
+            VariantStatus status,
+            List<VariantAttribute> attributes,
+            long version
+    ) {
+        if (version < 0) {
+            throw new IllegalArgumentException("version cannot be negative");
+        }
         ProductVariant variant = new ProductVariant(id, productId, code, name);
         variant.status = Objects.requireNonNull(status, "status cannot be null");
         variant.attributes.addAll(List.copyOf(
                 Objects.requireNonNull(attributes, "attributes cannot be null")));
+        variant.version = version;
+        variant.persisted = true;
         return variant;
     }
 
@@ -96,6 +120,23 @@ public final class ProductVariant
         );
 
         return variant;
+    }
+
+    /** Updates canonical variant identity while preserving its stable ID. */
+    public void changeDetails(String newCode, String newName) {
+        ensureMutable();
+        String normalizedCode = requireText(newCode, "Variant code");
+        String normalizedName = requireText(newName, "Variant name");
+        if (normalizedCode.equals(code) && normalizedName.equals(name)) {
+            return;
+        }
+        String previousCode = code;
+        String previousName = name;
+        code = normalizedCode;
+        name = normalizedName;
+        raise(new ProductVariantDetailsChanged(
+                UUID.randomUUID(), Instant.now(), id(),
+                previousCode, normalizedCode, previousName, normalizedName));
     }
 
     public void activate() {
@@ -255,5 +296,29 @@ public final class ProductVariant
 
     public VariantStatus status() {
         return status;
+    }
+
+    public long version() {
+        return version;
+    }
+
+    public boolean isPersisted() {
+        return persisted;
+    }
+
+    /** Marks a successful first insert at revision zero. */
+    public void markPersistedInsert() {
+        if (persisted) {
+            throw new IllegalStateException("Variant is already persisted");
+        }
+        persisted = true;
+    }
+
+    /** Advances the revision after a successful conditional update. */
+    public void markPersistedUpdate() {
+        if (!persisted) {
+            throw new IllegalStateException("Variant must be inserted before it is updated");
+        }
+        version = Math.addExact(version, 1L);
     }
 }
