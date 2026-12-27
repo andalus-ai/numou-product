@@ -170,3 +170,8 @@ A product may combine compatible nature and capability values. Compatibility con
 The existing `ProductType` values must not be silently removed or reinterpreted. Inventory their code, persistence, API, event, and consumer usages before implementation. Introduce new semantics additively with explicit mappings and tests. In particular, `SUBSCRIPTION`, `FEE`, and `BUNDLE` are migration cases because they describe commercial or structural concepts rather than mutually exclusive product natures. Preserve Product IDs, lifecycle behavior, aggregate boundaries, and event meaning.
 
 See `docs/adr/ADR-004-product-nature-capability-separation.md`.
+
+
+## 14. Identifier resolution
+
+Product identifier resolution accepts the same validated, namespace-qualified key used by the atomic identifier-claim boundary and returns typed Product/SKU owner references only. It must not introduce a parallel registry, infer a scheme from an arbitrary payload, or bypass trusted tenant/issuer context. Callers load the owning aggregate and enforce authorization and lifecycle policy. Barcode/QR decoding and device integration remain outside Product.
