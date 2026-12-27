@@ -1,0 +1,47 @@
+package tech.kayys.numou.product.application.command;
+
+import io.smallrye.mutiny.Uni;
+import tech.kayys.numou.foundation.application.result.ApplicationError;
+import tech.kayys.numou.foundation.application.result.Result;
+import tech.kayys.numou.product.domain.variant.ProductVariant;
+import tech.kayys.numou.product.domain.variant.ProductVariantId;
+import tech.kayys.numou.product.spi.port.ProductExecutionContextProvider;
+import tech.kayys.numou.product.spi.port.ProductWriteUnitOfWork;
+
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+
+/** Shared transaction/outbox boundary for Product Variant mutations. */
+final class TransactionalVariantMutation {
+    private static final ApplicationError NOT_FOUND =
+            ApplicationError.of("PRODUCT_VARIANT_NOT_FOUND", "Product variant does not exist");
+    private static final ApplicationError INVALID_STATE =
+            ApplicationError.of("PRODUCT_VARIANT_INVALID_STATE", "Product variant transition is invalid");
+
+    private TransactionalVariantMutation() { }
+
+    static Uni<Result<ProductVariantId>> execute(
+            ProductVariantId id,
+            ProductExecutionContextProvider contexts,
+            ProductWriteUnitOfWork unitOfWork,
+            Consumer<ProductVariant> mutation) {
+        Objects.requireNonNull(id, "variantId cannot be null");
+        return Uni.createFrom().completionStage(contexts.current().thenCompose(context ->
+                unitOfWork.execute(context, session -> session.variants().findById(id)
+                        .thenCompose(found -> {
+                            if (found.isEmpty()) {
+                                return CompletableFuture.completedFuture(Result.failure(NOT_FOUND));
+                            }
+                            ProductVariant variant = found.get();
+                            try {
+                                mutation.accept(variant);
+                            } catch (RuntimeException invalid) {
+                                return CompletableFuture.completedFuture(Result.failure(INVALID_STATE));
+                            }
+                            return session.variants().save(variant).thenCompose(saved ->
+                                    session.appendToOutbox(saved.pullDomainEvents())
+                                            .thenApply(ignored -> Result.success(saved.id())));
+                        }))));
+    }
+}
