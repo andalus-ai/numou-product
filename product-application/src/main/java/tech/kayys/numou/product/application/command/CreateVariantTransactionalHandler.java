@@ -63,18 +63,11 @@ public final class CreateVariantTransactionalHandler
                     || product.get().status() == ProductStatus.ARCHIVED) {
                 return CompletableFuture.completedFuture(Result.failure(PRODUCT_NOT_AVAILABLE));
             }
-            return session.variants().findByProductId(command.productId()).thenCompose(existing -> {
-                boolean duplicate = existing.stream()
-                        .anyMatch(v -> v.code().equalsIgnoreCase(command.code().trim()));
-                if (duplicate) {
-                    return CompletableFuture.completedFuture(Result.failure(CODE_EXISTS));
-                }
-                ProductVariant variant = ProductVariant.create(
-                        ProductVariantId.generate(), command.productId(), command.code(), command.name());
-                return session.variants().save(variant).thenCompose(saved ->
-                        session.appendToOutbox(saved.pullDomainEvents())
-                                .thenApply(ignored -> Result.success(saved.id())));
-            });
+            ProductVariant variant = ProductVariant.create(
+                    ProductVariantId.generate(), command.productId(), command.code(), command.name());
+            return session.variants().save(variant).thenCompose(saved ->
+                    session.appendToOutbox(saved.pullDomainEvents())
+                            .thenApply(ignored -> Result.success(saved.id())));
         });
     }
 }
