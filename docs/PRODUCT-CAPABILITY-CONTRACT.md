@@ -150,3 +150,23 @@ For changes that alter domain semantics, add an ADR under `docs/adr/` containing
 - Impact on POS, Catalog, Retail, Ecommerce, Procurement, Manufacturing, Service, and ERP consumers.
 
 This contract is a guardrail, not a substitute for executable tests. Implementation and CI must progressively enforce each rule.
+
+
+## 13. Domain-neutral product semantics (M1)
+
+The Product foundation must distinguish independent dimensions rather than encode them in one expanding type enum:
+
+- **Identity and lifecycle:** canonical Product identity and its governed lifecycle.
+- **Nature:** broad offering/delivery nature (for example physical, digital, service, or a combination where the domain requires it).
+- **Capabilities:** validated, composable characteristics or behaviors (for example measurable, serializable, perishable, or licensable). Capability identifiers must be stable and governed; do not use arbitrary unvalidated string maps.
+- **Classification:** membership in independently governed taxonomies. Classification labels do not imply behavior.
+- **Structure:** variants, SKUs, bundles, and packaging retain distinct semantics and existing aggregate boundaries.
+- **Commercial arrangement:** subscription, fee, pricing, billing, and sales terms belong to their owning commercial capabilities, not Product nature.
+
+A product may combine compatible nature and capability values. Compatibility constraints must be explicit. Do not add industry-specific ProductType values for grocery, manufacturing, software, healthcare, or other domains.
+
+### Legacy ProductType compatibility
+
+The existing `ProductType` values must not be silently removed or reinterpreted. Inventory their code, persistence, API, event, and consumer usages before implementation. Introduce new semantics additively with explicit mappings and tests. In particular, `SUBSCRIPTION`, `FEE`, and `BUNDLE` are migration cases because they describe commercial or structural concepts rather than mutually exclusive product natures. Preserve Product IDs, lifecycle behavior, aggregate boundaries, and event meaning.
+
+See `docs/adr/ADR-004-product-nature-capability-separation.md`.
