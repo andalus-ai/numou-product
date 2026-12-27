@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class IdentifierSchemeTest {
     @Test void preservesLeadingZeroesAndValidatesGtin14() {
-        var value = IdentifierValue.of(IdentifierScheme.GTIN_14, "008991234567890");
-        assertEquals("008991234567890", value.normalizedValue());
+        var value = IdentifierValue.of(IdentifierScheme.GTIN_14, "04006381333931");
+        assertEquals("04006381333931", value.normalizedValue());
     }
     @Test void rejectsInvalidGtinCheckDigit() {
         assertThrows(IllegalArgumentException.class, () -> IdentifierValue.of(IdentifierScheme.GTIN_13, "4006381333932"));
