@@ -9,6 +9,7 @@ import tech.kayys.numou.product.domain.event.ProductVariantCreated;
 import tech.kayys.numou.product.domain.event.ProductVariantAttributeChanged;
 import tech.kayys.numou.product.domain.event.ProductVariantAttributeRemoved;
 import tech.kayys.numou.product.domain.event.ProductVariantDiscontinued;
+import tech.kayys.numou.product.domain.event.ProductVariantDetailsChanged;
 import tech.kayys.numou.product.domain.product.ProductId;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,6 +51,45 @@ class ProductVariantTest {
         assertEquals(productId, created.productId());
         assertEquals("product.product-variant-created",
                 created.eventType());
+    }
+
+    @Test
+    void changesCanonicalCodeAndNameWithDomainEvent() {
+        var variant = newVariant(ProductId.generate());
+        variant.pullDomainEvents();
+
+        variant.changeDetails(" COFFEE-L ", " Coffee Large ");
+
+        assertEquals("COFFEE-L", variant.code());
+        assertEquals("Coffee Large", variant.name());
+        var changed = assertInstanceOf(
+                ProductVariantDetailsChanged.class,
+                variant.pullDomainEvents().getFirst());
+        assertEquals("COFFEE-M", changed.previousCode());
+        assertEquals("COFFEE-L", changed.newCode());
+        assertEquals("Coffee Medium", changed.previousName());
+        assertEquals("Coffee Large", changed.newName());
+    }
+
+    @Test
+    void changingVariantDetailsToSameValuesIsNoOp() {
+        var variant = newVariant(ProductId.generate());
+        variant.pullDomainEvents();
+
+        variant.changeDetails("COFFEE-M", "Coffee Medium");
+
+        assertTrue(variant.pullDomainEvents().isEmpty());
+    }
+
+    @Test
+    void archivedVariantCannotChangeCanonicalDetails() {
+        var variant = newVariant(ProductId.generate());
+        variant.activate();
+        variant.discontinue();
+        variant.archive();
+
+        assertThrows(InvalidStateException.class,
+                () -> variant.changeDetails("COFFEE-X", "Coffee X"));
     }
 
     @Test
