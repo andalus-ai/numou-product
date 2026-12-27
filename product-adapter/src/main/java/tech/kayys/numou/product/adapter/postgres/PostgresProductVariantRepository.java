@@ -37,23 +37,23 @@ public final class PostgresProductVariantRepository implements ProductVariantRep
     public CompletionStage<ProductVariant> save(ProductVariant variant) {
         return call(() -> {
             Objects.requireNonNull(variant, "variant cannot be null");
-            String insert = """
-                    INSERT INTO numou_product_variant
-                    (tenant_id,id,product_id,code,name,status,version,updated_at)
-                    VALUES (?,?,?,?,?,?,0,now())
-                    ON CONFLICT (tenant_id,id) DO NOTHING
-                    """;
-            boolean inserted;
-            try (PreparedStatement ps = connection.prepareStatement(insert)) {
-                ps.setString(1, tenantId);
-                ps.setObject(2, variant.id().value());
-                ps.setObject(3, variant.productId().value());
-                ps.setString(4, variant.code());
-                ps.setString(5, variant.name());
-                ps.setString(6, variant.status().name());
-                inserted = ps.executeUpdate() == 1;
-            }
-            if (!inserted) {
+            if (!variant.isPersisted()) {
+                String insert = """
+                        INSERT INTO numou_product_variant
+                        (tenant_id,id,product_id,code,name,status,version,updated_at)
+                        VALUES (?,?,?,?,?,?,0,now())
+                        """;
+                try (PreparedStatement ps = connection.prepareStatement(insert)) {
+                    ps.setString(1, tenantId);
+                    ps.setObject(2, variant.id().value());
+                    ps.setObject(3, variant.productId().value());
+                    ps.setString(4, variant.code());
+                    ps.setString(5, variant.name());
+                    ps.setString(6, variant.status().name());
+                    ps.executeUpdate();
+                }
+                variant.markPersistedInsert();
+            } else {
                 String update = """
                         UPDATE numou_product_variant
                         SET product_id=?,code=?,name=?,status=?,version=version+1,updated_at=now()
