@@ -81,7 +81,7 @@ class JdbcProductWriteUnitOfWorkTest {
                         .toCompletableFuture().join());
 
         assertEquals(0, probe.commits.get());
-        assertEquals(0, probe.rollbacks.get());
+        assertEquals(1, probe.rollbacks.get());
         assertEquals(1, probe.closes.get());
     }
 
