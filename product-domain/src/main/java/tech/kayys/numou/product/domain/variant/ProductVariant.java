@@ -37,6 +37,9 @@ public final class ProductVariant
 
     private VariantStatus status;
 
+    /** Persistence revision used to reject stale concurrent writes. */
+    private long version;
+
     private ProductVariant(
             ProductVariantId id,
             ProductId productId,
@@ -64,10 +67,27 @@ public final class ProductVariant
             VariantStatus status,
             List<VariantAttribute> attributes
     ) {
+        return reconstitute(id, productId, code, name, status, attributes, 0L);
+    }
+
+    /** Rehydrates persisted state including its optimistic-lock revision. */
+    public static ProductVariant reconstitute(
+            ProductVariantId id,
+            ProductId productId,
+            String code,
+            String name,
+            VariantStatus status,
+            List<VariantAttribute> attributes,
+            long version
+    ) {
+        if (version < 0) {
+            throw new IllegalArgumentException("version cannot be negative");
+        }
         ProductVariant variant = new ProductVariant(id, productId, code, name);
         variant.status = Objects.requireNonNull(status, "status cannot be null");
         variant.attributes.addAll(List.copyOf(
                 Objects.requireNonNull(attributes, "attributes cannot be null")));
+        variant.version = version;
         return variant;
     }
 
@@ -255,5 +275,17 @@ public final class ProductVariant
 
     public VariantStatus status() {
         return status;
+    }
+
+    public long version() {
+        return version;
+    }
+
+    /**
+     * Advances the in-memory persistence revision after a successful conditional
+     * update. Inserts retain revision zero.
+     */
+    public void markPersistedUpdate() {
+        version = Math.addExact(version, 1L);
     }
 }
