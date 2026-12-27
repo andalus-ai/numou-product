@@ -28,10 +28,8 @@ public final class CreateSkuTransactionalHandler
 
     private static final ApplicationError PRODUCT_NOT_FOUND =
             ApplicationError.of("PRODUCT_NOT_FOUND", "Product does not exist");
-    private static final ApplicationError VARIANT_VALIDATION_UNAVAILABLE =
-            ApplicationError.of(
-                    "SKU_VARIANT_VALIDATION_UNAVAILABLE",
-                    "Transactional SKU creation cannot validate variants yet");
+    private static final ApplicationError VARIANT_NOT_FOUND =
+            ApplicationError.of("PRODUCT_VARIANT_NOT_FOUND", "Variant does not exist for this product");
     private static final ApplicationError CODE_ALREADY_EXISTS =
             ApplicationError.of(
                     "SKU_CODE_ALREADY_EXISTS",
@@ -60,10 +58,6 @@ public final class CreateSkuTransactionalHandler
             ProductExecutionContext context,
             CreateSkuCommand command) {
         Objects.requireNonNull(context, "execution context provider returned null");
-        if (command.variantId() != null) {
-            return CompletableFuture.completedFuture(
-                    Result.failure(VARIANT_VALIDATION_UNAVAILABLE));
-        }
         return unitOfWork.execute(context, session -> create(session, context, command));
     }
 
@@ -76,27 +70,40 @@ public final class CreateSkuTransactionalHandler
                 return CompletableFuture.completedFuture(Result.failure(PRODUCT_NOT_FOUND));
             }
 
-            Sku sku = Sku.create(
-                    SkuId.generate(),
-                    command.productId(),
-                    null,
-                    command.code(),
-                    command.name());
+            CompletionStage<Boolean> variantValid;
+            if (command.variantId() == null) {
+                variantValid = CompletableFuture.completedFuture(true);
+            } else {
+                variantValid = session.variants().findById(command.variantId())
+                        .thenApply(found -> found.isPresent()
+                                && found.get().productId().equals(command.productId()));
+            }
+            return variantValid.thenCompose(valid -> {
+                if (!valid) {
+                    return CompletableFuture.completedFuture(Result.failure(VARIANT_NOT_FOUND));
+                }
+                Sku sku = Sku.create(
+                        SkuId.generate(),
+                        command.productId(),
+                        command.variantId(),
+                        command.code(),
+                        command.name());
 
-            TenantScopedCodeKey codeKey =
-                    new TenantScopedCodeKey(context.tenantId(), sku.code());
+                TenantScopedCodeKey codeKey =
+                        new TenantScopedCodeKey(context.tenantId(), sku.code());
 
-            return session.identifierClaims().claimSkuCode(codeKey, sku.id())
-                    .thenCompose(claimed -> {
-                        if (!claimed) {
-                            return CompletableFuture.completedFuture(
-                                    Result.failure(CODE_ALREADY_EXISTS));
-                        }
-                        return session.skus().save(sku)
-                                .thenCompose(saved -> session.appendToOutbox(
-                                                saved.pullDomainEvents())
-                                        .thenApply(ignored -> Result.success(saved.id())));
-                    });
+                return session.identifierClaims().claimSkuCode(codeKey, sku.id())
+                        .thenCompose(claimed -> {
+                            if (!claimed) {
+                                return CompletableFuture.completedFuture(
+                                        Result.failure(CODE_ALREADY_EXISTS));
+                            }
+                            return session.skus().save(sku)
+                                    .thenCompose(saved -> session.appendToOutbox(
+                                                    saved.pullDomainEvents())
+                                            .thenApply(ignored -> Result.success(saved.id())));
+                        });
+            });
         });
     }
 }
