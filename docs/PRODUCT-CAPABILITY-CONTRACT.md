@@ -175,3 +175,12 @@ See `docs/adr/ADR-004-product-nature-capability-separation.md`.
 ## 14. Identifier resolution
 
 Product identifier resolution accepts the same validated, namespace-qualified key used by the atomic identifier-claim boundary and returns typed Product/SKU owner references only. It must not introduce a parallel registry, infer a scheme from an arbitrary payload, or bypass trusted tenant/issuer context. Callers load the owning aggregate and enforce authorization and lifecycle policy. Barcode/QR decoding and device integration remain outside Product.
+
+## 15. Packaging-level trade-item identifiers
+
+- The existing `Packaging` value object describes a packaging configuration; it is not a SKU, inventory unit, or logistics handling unit.
+- `PackagingLevel` distinguishes base unit, inner pack, case, pallet, and other trade-item levels.
+- `PackagingIdentifier` associates a validated GTIN with an existing packaging code qualified by ProductId. It is an association value object, not a new aggregate or identifier registry.
+- Packaging identifiers are optional. Reuse the canonical `IdentifierValue` and GTIN validation; preserve leading zeroes.
+- Do not model lots, serial instances, locations, shipment handling units, or SSCC as Product packaging identifiers. Those remain with Inventory/Logistics.
+- Persistence and atomic claim/lookup integration must be designed against the actual Product packaging storage and transaction boundary before write handlers are enabled. Do not reuse SKU claims for packaging.
