@@ -46,7 +46,8 @@ class PostgresProductWriteSessionIntegrationTest {
                     "V2__product_and_sku_aggregates.sql",
                     "V3__product_variants.sql",
                     "V4__variant_code_case_insensitive_uniqueness.sql",
-                    "V5__product_variant_optimistic_locking.sql")) {
+                    "V5__product_variant_optimistic_locking.sql",
+                    "V6__product_sku_optimistic_locking.sql")) {
                 executeMigration(connection, migration);
             }
         }
@@ -79,6 +80,8 @@ class PostgresProductWriteSessionIntegrationTest {
                                         session.appendToOutbox(variant.pullDomainEvents())))))
                 .toCompletableFuture().join();
 
+        assertTrue(product.isPersisted());
+        assertEquals(0L, product.persistenceVersion());
         assertTrue(variant.isPersisted());
         assertEquals(0L, variant.version());
         try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
@@ -109,6 +112,8 @@ class PostgresProductWriteSessionIntegrationTest {
                                                 session.appendToOutbox(variant.pullDomainEvents())))))
                 .toCompletableFuture().join());
 
+        assertFalse(product.isPersisted(), "rolled-back Product insert must not mark the aggregate persisted");
+        assertEquals(0L, product.persistenceVersion());
         assertFalse(variant.isPersisted(), "rolled-back insert must not mark the aggregate persisted");
         assertEquals(0L, variant.version(), "rolled-back insert must retain revision zero");
         try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
