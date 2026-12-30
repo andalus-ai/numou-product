@@ -48,7 +48,7 @@ public final class AddProductIdentifierTransactionalHandler
                                 .thenCompose(claimed -> {
                                     if (!claimed) return CompletableFuture.completedFuture(Result.failure(INVALID));
                                     return session.products().save(product).thenCompose(saved ->
-                                            session.appendToOutbox(saved.pullDomainEvents())
+                                            TransactionalDomainEvents.append(session, saved)
                                                     .thenApply(ignored -> Result.success(saved.id())));
                                 });
                     });
