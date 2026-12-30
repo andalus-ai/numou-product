@@ -49,7 +49,7 @@ final class TransactionalVariantMutation {
                                 return CompletableFuture.completedFuture(Result.failure(INVALID_STATE));
                             }
                             return session.variants().save(variant).thenCompose(saved ->
-                                    session.appendToOutbox(saved.pullDomainEvents())
+                                    TransactionalDomainEvents.append(session, saved)
                                             .thenApply(ignored -> Result.success(saved.id())));
                         })).exceptionally(failure -> {
                             Throwable cause = failure;
