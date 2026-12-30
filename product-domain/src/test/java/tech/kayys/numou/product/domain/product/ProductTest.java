@@ -380,4 +380,26 @@ class ProductTest {
                 )
         );
     }
+
+    @Test
+    void persistenceRevisionAdvancesOnlyWhenAdapterAcknowledgesCommit() {
+        var product = newProduct();
+        assertTrue(!product.isPersisted());
+        assertEquals(0L, product.persistenceVersion());
+
+        product.markPersistedInsert();
+        assertTrue(product.isPersisted());
+        assertEquals(0L, product.persistenceVersion());
+
+        product.markPersistedUpdate();
+        assertEquals(1L, product.persistenceVersion());
+    }
+
+    @Test
+    void reconstitutionRestoresPersistedRevision() {
+        var product = Product.reconstitute(ProductId.generate(), "P-1", "Product", null,
+                ProductType.PHYSICAL, ProductStatus.ACTIVE, java.util.List.of(), 7L);
+        assertTrue(product.isPersisted());
+        assertEquals(7L, product.persistenceVersion());
+    }
 }
