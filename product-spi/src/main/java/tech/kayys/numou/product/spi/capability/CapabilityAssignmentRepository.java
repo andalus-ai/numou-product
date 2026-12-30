@@ -2,6 +2,8 @@ package tech.kayys.numou.product.spi.capability;
 
 import java.util.List;
 import java.util.Optional;
+import tech.kayys.numou.product.domain.capability.CapabilityScope;
+import tech.kayys.numou.product.domain.capability.ProductCapabilityId;
 
 /**
  * Persistence port for capability assignments.
@@ -29,8 +31,8 @@ public interface CapabilityAssignmentRepository {
     Optional<CapabilityAssignmentRecord> find(
             String tenantId,
             String targetReference,
-            tech.kayys.numou.product.domain.capability.ProductCapabilityId capabilityId,
-            tech.kayys.numou.product.domain.capability.CapabilityScope scope);
+            ProductCapabilityId capabilityId,
+            CapabilityScope scope);
 
     /**
      * Lists assignments for one target within one tenant.
