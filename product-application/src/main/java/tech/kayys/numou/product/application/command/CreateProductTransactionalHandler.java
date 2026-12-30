@@ -85,7 +85,7 @@ public final class CreateProductTransactionalHandler
                                 Result.failure(CODE_ALREADY_EXISTS));
                     }
                     return session.products().save(product)
-                            .thenCompose(saved -> session.appendToOutbox(saved.pullDomainEvents())
+                            .thenCompose(saved -> TransactionalDomainEvents.append(session, saved)
                                     .thenApply(ignored -> Result.success(saved.id())));
                 });
     }
