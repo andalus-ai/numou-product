@@ -49,7 +49,7 @@ public final class RemoveSkuIdentifierTransactionalHandler
                                 .thenCompose(released -> {
                                     if (!released) return CompletableFuture.completedFuture(Result.failure(CLAIM_MISSING));
                                     return session.skus().save(sku).thenCompose(saved ->
-                                            session.appendToOutbox(saved.pullDomainEvents())
+                                            TransactionalDomainEvents.append(session, saved)
                                                     .thenApply(ignored -> Result.success(saved.id())));
                                 });
                     });

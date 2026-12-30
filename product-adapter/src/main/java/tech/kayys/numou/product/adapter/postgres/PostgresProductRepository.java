@@ -8,6 +8,8 @@ import tech.kayys.numou.product.domain.product.ProductId;
 import tech.kayys.numou.product.domain.product.ProductStatus;
 import tech.kayys.numou.product.domain.product.ProductType;
 import tech.kayys.numou.product.spi.port.ProductRepository;
+import tech.kayys.numou.product.spi.port.ProductTransactionSynchronization;
+import tech.kayys.numou.product.spi.exception.ProductAggregateConcurrentModificationException;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -24,33 +26,52 @@ import java.util.concurrent.CompletionStage;
 public final class PostgresProductRepository implements ProductRepository {
     private final Connection connection;
     private final String tenantId;
+    private final ProductTransactionSynchronization synchronization;
 
-    public PostgresProductRepository(Connection connection, String tenantId) {
+    public PostgresProductRepository(Connection connection, String tenantId,
+            ProductTransactionSynchronization synchronization) {
         this.connection = Objects.requireNonNull(connection, "connection cannot be null");
         this.tenantId = requireTenant(tenantId);
+        this.synchronization = Objects.requireNonNull(synchronization, "synchronization cannot be null");
     }
 
     @Override
     public CompletionStage<Product> save(Product product) {
         return call(() -> {
             Objects.requireNonNull(product, "product cannot be null");
-            String sql = """
+            boolean insert = !product.isPersisted();
+            String sql = insert ? """
                     INSERT INTO numou_product
-                    (tenant_id,id,code,name,description,product_type,status,updated_at)
-                    VALUES (?,?,?,?,?,?,?,now())
-                    ON CONFLICT (tenant_id,id) DO UPDATE SET
-                    code=EXCLUDED.code,name=EXCLUDED.name,description=EXCLUDED.description,
-                    product_type=EXCLUDED.product_type,status=EXCLUDED.status,updated_at=now()
+                    (tenant_id,id,code,name,description,product_type,status,version,updated_at)
+                    VALUES (?,?,?,?,?,?,?,0,now())
+                    """ : """
+                    UPDATE numou_product SET code=?,name=?,description=?,product_type=?,
+                    status=?,version=version+1,updated_at=now()
+                    WHERE tenant_id=? AND id=? AND version=?
                     """;
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
-                ps.setString(1, tenantId);
-                ps.setObject(2, product.id().value());
-                ps.setString(3, product.code());
-                ps.setString(4, product.name());
-                ps.setString(5, product.description());
-                ps.setString(6, product.type().name());
-                ps.setString(7, product.status().name());
-                ps.executeUpdate();
+                if (insert) {
+                    ps.setString(1, tenantId);
+                    ps.setObject(2, product.id().value());
+                    ps.setString(3, product.code());
+                    ps.setString(4, product.name());
+                    ps.setString(5, product.description());
+                    ps.setString(6, product.type().name());
+                    ps.setString(7, product.status().name());
+                } else {
+                    ps.setString(1, product.code());
+                    ps.setString(2, product.name());
+                    ps.setString(3, product.description());
+                    ps.setString(4, product.type().name());
+                    ps.setString(5, product.status().name());
+                    ps.setString(6, tenantId);
+                    ps.setObject(7, product.id().value());
+                    ps.setLong(8, product.persistenceVersion());
+                }
+                if (ps.executeUpdate() != 1) {
+                    throw new ProductAggregateConcurrentModificationException(
+                            "Product", product.id().toString(), product.persistenceVersion());
+                }
             }
             try (PreparedStatement delete = connection.prepareStatement(
                     "DELETE FROM numou_product_identifier WHERE tenant_id=? AND product_id=?")) {
@@ -74,6 +95,7 @@ public final class PostgresProductRepository implements ProductRepository {
                 }
                 ps.executeBatch();
             }
+            synchronization.afterCommit(insert ? product::markPersistedInsert : product::markPersistedUpdate);
             return product;
         });
     }
@@ -83,7 +105,7 @@ public final class PostgresProductRepository implements ProductRepository {
         return call(() -> {
             Objects.requireNonNull(id, "id cannot be null");
             String sql = """
-                    SELECT id,code,name,description,product_type,status
+                    SELECT id,code,name,description,product_type,status,version
                     FROM numou_product WHERE tenant_id=? AND id=?
                     """;
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
@@ -100,7 +122,7 @@ public final class PostgresProductRepository implements ProductRepository {
     public CompletionStage<Optional<Product>> findByCode(String code) {
         return call(() -> {
             String sql = """
-                    SELECT id,code,name,description,product_type,status
+                    SELECT id,code,name,description,product_type,status,version
                     FROM numou_product WHERE tenant_id=? AND code=?
                     ORDER BY id LIMIT 1
                     """;
@@ -179,7 +201,7 @@ public final class PostgresProductRepository implements ProductRepository {
         }
         return Product.reconstitute(id, rs.getString("code"), rs.getString("name"),
                 rs.getString("description"), ProductType.valueOf(rs.getString("product_type")),
-                ProductStatus.valueOf(rs.getString("status")), identifiers);
+                ProductStatus.valueOf(rs.getString("status")), identifiers, rs.getLong("version"));
     }
 
     private static String requireTenant(String tenantId) {

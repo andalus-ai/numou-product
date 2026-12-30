@@ -49,7 +49,7 @@ public final class RemoveProductIdentifierTransactionalHandler
                                 .thenCompose(released -> {
                                     if (!released) return CompletableFuture.completedFuture(Result.failure(CLAIM_MISSING));
                                     return session.products().save(product).thenCompose(saved ->
-                                            session.appendToOutbox(saved.pullDomainEvents())
+                                            TransactionalDomainEvents.append(session, saved)
                                                     .thenApply(ignored -> Result.success(saved.id())));
                                 });
                     });

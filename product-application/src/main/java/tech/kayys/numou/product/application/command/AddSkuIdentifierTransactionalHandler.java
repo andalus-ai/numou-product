@@ -47,7 +47,7 @@ public final class AddSkuIdentifierTransactionalHandler
                                 .thenCompose(claimed -> {
                                     if (!claimed) return CompletableFuture.completedFuture(Result.failure(INVALID));
                                     return session.skus().save(sku).thenCompose(saved ->
-                                            session.appendToOutbox(saved.pullDomainEvents())
+                                            TransactionalDomainEvents.append(session, saved)
                                                     .thenApply(ignored -> Result.success(saved.id())));
                                 });
                     });

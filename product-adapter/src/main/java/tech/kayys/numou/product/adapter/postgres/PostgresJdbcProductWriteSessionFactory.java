@@ -18,8 +18,8 @@ public final class PostgresJdbcProductWriteSessionFactory implements JdbcProduct
         Objects.requireNonNull(context, "context cannot be null");
         ProductTransactionSynchronization synchronization = new JdbcProductTransactionSynchronization();
         return new PostgresProductWriteSession(
-                new PostgresProductRepository(connection, context.tenantId()),
-                new PostgresSkuRepository(connection, context.tenantId()),
+                new PostgresProductRepository(connection, context.tenantId(), synchronization),
+                new PostgresSkuRepository(connection, context.tenantId(), synchronization),
                 new PostgresProductVariantRepository(connection, context.tenantId(), synchronization),
                 new PostgresIdentifierUniquenessRepository(connection),
                 new PostgresProductOutboxAppender(connection, context, eventMapper),

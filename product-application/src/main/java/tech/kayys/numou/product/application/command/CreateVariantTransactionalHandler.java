@@ -66,7 +66,7 @@ public final class CreateVariantTransactionalHandler
             ProductVariant variant = ProductVariant.create(
                     ProductVariantId.generate(), command.productId(), command.code(), command.name());
             return session.variants().save(variant).thenCompose(saved ->
-                    session.appendToOutbox(saved.pullDomainEvents())
+                    TransactionalDomainEvents.append(session, saved)
                             .thenApply(ignored -> Result.success(saved.id())));
         });
     }

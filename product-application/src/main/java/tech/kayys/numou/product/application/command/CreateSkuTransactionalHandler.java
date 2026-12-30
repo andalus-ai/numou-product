@@ -116,8 +116,7 @@ public final class CreateSkuTransactionalHandler
                                         Result.failure(CODE_ALREADY_EXISTS));
                             }
                             return session.skus().save(sku)
-                                    .thenCompose(saved -> session.appendToOutbox(
-                                                    saved.pullDomainEvents())
+                                    .thenCompose(saved -> TransactionalDomainEvents.append(session, saved)
                                             .thenApply(ignored -> Result.success(saved.id())));
                         });
             });
