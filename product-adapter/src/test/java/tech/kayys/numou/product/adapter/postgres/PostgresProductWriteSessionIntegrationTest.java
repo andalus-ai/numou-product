@@ -106,56 +106,73 @@ class PostgresProductWriteSessionIntegrationTest {
                 ProductVariantId.generate(), product.id(), "ROLLBACK-1-BLUE", "Blue");
         variant.changeAttribute("COLOR", "Blue");
 
-        var unitOfWork = unitOfWork(event -> new ProductOutboxEventDescriptor(
-                event.eventType().contains("Variant") ? "ProductVariant" : event.eventType().contains("Sku") ? "Sku" : "Product",
-                event.eventType().contains("Variant") ? variant.id().value() : event.eventType().contains("Sku") ? sku.id().value() : product.id().value(),
+        var failingUnitOfWork = unitOfWork(event -> new ProductOutboxEventDescriptor(
+                event.eventType().contains("Variant") ? "ProductVariant"
+                        : event.eventType().contains("Sku") ? "Sku" : "Product",
+                event.eventType().contains("Variant") ? variant.id().value()
+                        : event.eventType().contains("Sku") ? sku.id().value() : product.id().value(),
                 1, event.eventType().contains("Variant") ? "{invalid-json" : "{}"));
 
-        assertThrows(Exception.class, () -> unitOfWork.execute(
+        assertThrows(Exception.class, () -> failingUnitOfWork.execute(
                 new ProductExecutionContext("tenant-e2e"), session ->
-                        session.products().save(product).thenCompose(saved ->
-                                session.appendToOutbox(product.pullDomainEvents()).thenCompose(ignored ->
-                                        session.variants().save(variant).thenCompose(savedVariant ->
-                                                session.appendToOutbox(variant.pullDomainEvents())))))
+                        session.products().save(product)
+                                .thenCompose(saved -> appendEvents(session, product))
+                                .thenCompose(ignored -> session.skus().save(sku))
+                                .thenCompose(savedSku -> appendEvents(session, sku))
+                                .thenCompose(ignored -> session.variants().save(variant))
+                                .thenCompose(savedVariant -> appendEvents(session, variant)))
                 .toCompletableFuture().join());
 
         assertFalse(product.isPersisted(), "rolled-back Product insert must not mark the aggregate persisted");
-        assertEquals(1, product.pendingDomainEvents().size(), "Product events must survive rollback");
-        assertEquals(2, variant.pendingDomainEvents().size(), "Variant events must survive rollback");
         assertEquals(0L, product.persistenceVersion());
+        assertEquals(1, product.pendingDomainEvents().size(), "Product events must survive rollback");
         assertFalse(sku.isPersisted(), "rolled-back SKU insert must not mark the aggregate persisted");
         assertEquals(0L, sku.persistenceVersion());
-        assertEquals(1, sku.pendingDomainEvents().size());
-        assertFalse(variant.isPersisted(), "rolled-back insert must not mark the aggregate persisted");
-        assertEquals(0L, variant.version(), "rolled-back insert must retain revision zero");
+        assertEquals(1, sku.pendingDomainEvents().size(), "SKU events must survive rollback");
+        assertFalse(variant.isPersisted(), "rolled-back Variant insert must not mark the aggregate persisted");
+        assertEquals(0L, variant.version());
+        assertEquals(2, variant.pendingDomainEvents().size(), "Variant events must survive rollback");
+
         try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
             assertEquals(0, count(statement, "numou_product", "id", product.id().value()));
+            assertEquals(0, count(statement, "numou_sku", "id", sku.id().value()));
             assertEquals(0, count(statement, "numou_product_variant", "id", variant.id().value()));
             assertEquals(0, count(statement, "numou_product_variant_attribute", "variant_id", variant.id().value()));
             assertEquals(0, count(statement, "numou_product_outbox", "tenant_id", "tenant-e2e"));
         }
 
-        // Reuse the exact aggregate instance: retry must issue INSERT, not UPDATE.
-        unitOfWork(event -> new ProductOutboxEventDescriptor(
-                event.eventType().contains("Variant") ? "ProductVariant" : "Product",
-                event.eventType().contains("Variant") ? variant.id().value() : product.id().value(),
-                1, "{}"))
-                .execute(new ProductExecutionContext("tenant-e2e"), session ->
-                        session.products().save(product).thenCompose(saved ->
-                                appendEvents(session, product).thenCompose(ignored ->
-                                        session.skus().save(sku).thenCompose(savedSku -> appendEvents(session, sku)).thenCompose(ignoredSku ->
-                                        session.variants().save(variant).thenCompose(savedVariant ->
-                                                appendEvents(session, variant)))))))
+        // Retry the same newly-created instances. Failed inserts did not advance their persistence markers.
+        var retryUnitOfWork = unitOfWork(event -> new ProductOutboxEventDescriptor(
+                event.eventType().contains("Variant") ? "ProductVariant"
+                        : event.eventType().contains("Sku") ? "Sku" : "Product",
+                event.eventType().contains("Variant") ? variant.id().value()
+                        : event.eventType().contains("Sku") ? sku.id().value() : product.id().value(),
+                1, "{}"));
+        retryUnitOfWork.execute(new ProductExecutionContext("tenant-e2e"), session ->
+                session.products().save(product)
+                        .thenCompose(saved -> appendEvents(session, product))
+                        .thenCompose(ignored -> session.skus().save(sku))
+                        .thenCompose(savedSku -> appendEvents(session, sku))
+                        .thenCompose(ignored -> session.variants().save(variant))
+                        .thenCompose(savedVariant -> appendEvents(session, variant)))
                 .toCompletableFuture().join();
+
         assertTrue(product.isPersisted());
         assertTrue(sku.isPersisted());
         assertTrue(variant.isPersisted());
         assertTrue(product.pendingDomainEvents().isEmpty());
+        assertTrue(sku.pendingDomainEvents().isEmpty());
         assertTrue(variant.pendingDomainEvents().isEmpty());
+        assertEquals(0L, product.persistenceVersion());
+        assertEquals(0L, sku.persistenceVersion());
         assertEquals(0L, variant.version());
+
         try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
+            assertEquals(1, count(statement, "numou_product", "id", product.id().value()));
+            assertEquals(1, count(statement, "numou_sku", "id", sku.id().value()));
             assertEquals(1, count(statement, "numou_product_variant", "id", variant.id().value()));
             assertEquals(1, count(statement, "numou_product_variant_attribute", "variant_id", variant.id().value()));
+            assertEquals(4, count(statement, "numou_product_outbox", "tenant_id", "tenant-e2e"));
         }
     }
 
