@@ -177,3 +177,13 @@ no repository port declared inside the domain package.
   not in the reactor until migrated. It has no source dependency on
   `product-domain` — its model is entirely self-contained.
 # numou-product
+
+
+## Traceability characteristics
+
+Product exposes standard namespaced declarations through
+TraceabilityCapabilities: lot-tracked, serial-tracked, expiry-dated, and
+origin-tracked. They reuse ProductCapability and its PRODUCT / VARIANT / SKU
+scope. Product does not own operational lots, serial instances, expiry-on-stock,
+provenance, custody, recall, or logistics handling-unit records. See
+docs/PRODUCT-TRACEABILITY-BOUNDARIES.md.
