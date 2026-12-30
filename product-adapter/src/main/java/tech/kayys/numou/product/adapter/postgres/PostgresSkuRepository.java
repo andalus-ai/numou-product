@@ -121,7 +121,7 @@ public final class PostgresSkuRepository implements SkuRepository {
     public CompletionStage<Optional<Sku>> findByCode(String code) {
         return call(() -> {
             String sql = """
-                    SELECT id,product_id,variant_id,code,name,status
+                    SELECT id,product_id,variant_id,code,name,status,version
                     FROM numou_sku WHERE tenant_id=? AND code=? ORDER BY id LIMIT 1
                     """;
             try (PreparedStatement ps = connection.prepareStatement(sql)) {
