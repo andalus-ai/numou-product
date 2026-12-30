@@ -23,3 +23,16 @@ The tests have been added but not executed in this change environment. They must
 ## Transactional state caveat for follow-up
 
 The current repository advances the in-memory `ProductVariant` persistence marker when its SQL statements succeed, before the enclosing unit of work commits. A later outbox failure correctly rolls the database transaction back, but the caller's in-memory aggregate may still believe it was persisted. This suite currently asserts database rollback; a subsequent hardening change should add commit/rollback synchronization so aggregate persistence markers are finalized only after commit and restored after rollback.
+
+
+## Product and SKU optimistic-lock coverage (V6)
+
+The integration schema applies `V6__product_sku_optimistic_locking.sql` after V5. The PostgreSQL write-session suite covers:
+
+- persistence markers remain unadvanced when a transaction rolls back;
+- new Product and SKU rows are inserted strictly;
+- successful commits advance their persistence metadata;
+- two independently reconstituted copies cannot both update from the same revision;
+- stale Product and SKU updates fail rather than silently overwriting the committed state.
+
+The test requires `NUMOU_PRODUCT_PG_URL` and a PostgreSQL JDBC driver on the test classpath. These cases are test contracts until run against a configured PostgreSQL instance.
