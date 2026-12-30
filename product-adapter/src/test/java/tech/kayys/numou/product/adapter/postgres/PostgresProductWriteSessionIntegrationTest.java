@@ -4,15 +4,18 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assumptions;
+import tech.kayys.numou.foundation.domain.entity.AbstractAggregateRoot;
+import tech.kayys.numou.foundation.domain.event.DomainEvent;
 import tech.kayys.numou.product.domain.product.Product;
 import tech.kayys.numou.product.domain.product.ProductId;
 import tech.kayys.numou.product.domain.product.ProductType;
 import tech.kayys.numou.product.domain.sku.Sku;
 import tech.kayys.numou.product.domain.sku.SkuId;
-import tech.kayys.numou.product.spi.exception.ProductAggregateConcurrentModificationException;
 import tech.kayys.numou.product.domain.variant.ProductVariant;
 import tech.kayys.numou.product.domain.variant.ProductVariantId;
 import tech.kayys.numou.product.spi.port.ProductExecutionContext;
+import tech.kayys.numou.product.spi.port.ProductWriteSession;
+import java.util.concurrent.CompletionStage;
 
 import javax.sql.DataSource;
 import java.io.PrintWriter;
@@ -78,9 +81,9 @@ class PostgresProductWriteSessionIntegrationTest {
 
         unitOfWork.execute(new ProductExecutionContext("tenant-e2e"), session ->
                 session.products().save(product).thenCompose(saved ->
-                        session.appendToOutbox(product.pullDomainEvents()).thenCompose(ignored ->
+                        appendEvents(session, product).thenCompose(ignored ->
                                 session.variants().save(variant).thenCompose(savedVariant ->
-                                        session.appendToOutbox(variant.pullDomainEvents())))))
+                                        appendEvents(session, variant)))))
                 .toCompletableFuture().join();
 
         assertTrue(product.isPersisted());
@@ -116,6 +119,8 @@ class PostgresProductWriteSessionIntegrationTest {
                 .toCompletableFuture().join());
 
         assertFalse(product.isPersisted(), "rolled-back Product insert must not mark the aggregate persisted");
+        assertEquals(1, product.pendingDomainEvents().size(), "Product events must survive rollback");
+        assertEquals(2, variant.pendingDomainEvents().size(), "Variant events must survive rollback");
         assertEquals(0L, product.persistenceVersion());
         assertFalse(variant.isPersisted(), "rolled-back insert must not mark the aggregate persisted");
         assertEquals(0L, variant.version(), "rolled-back insert must retain revision zero");
@@ -127,11 +132,20 @@ class PostgresProductWriteSessionIntegrationTest {
         }
 
         // Reuse the exact aggregate instance: retry must issue INSERT, not UPDATE.
-        unitOfWork(event -> new ProductOutboxEventDescriptor("Product", product.id().value(), 1, "{}"))
+        unitOfWork(event -> new ProductOutboxEventDescriptor(
+                event.eventType().contains("Variant") ? "ProductVariant" : "Product",
+                event.eventType().contains("Variant") ? variant.id().value() : product.id().value(),
+                1, "{}"))
                 .execute(new ProductExecutionContext("tenant-e2e"), session ->
-                        session.products().save(product).thenCompose(saved -> session.variants().save(variant)))
+                        session.products().save(product).thenCompose(saved ->
+                                appendEvents(session, product).thenCompose(ignored ->
+                                        session.variants().save(variant).thenCompose(savedVariant ->
+                                                appendEvents(session, variant)))))
                 .toCompletableFuture().join();
+        assertTrue(product.isPersisted());
         assertTrue(variant.isPersisted());
+        assertTrue(product.pendingDomainEvents().isEmpty());
+        assertTrue(variant.pendingDomainEvents().isEmpty());
         assertEquals(0L, variant.version());
         try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
             assertEquals(1, count(statement, "numou_product_variant", "id", variant.id().value()));
@@ -182,6 +196,14 @@ class PostgresProductWriteSessionIntegrationTest {
         assertEquals(1L, currentSku.persistenceVersion());
         assertThrows(Exception.class, () -> unit.execute(new ProductExecutionContext("tenant-e2e"),
                 session -> session.skus().save(staleSku)).toCompletableFuture().join());
+    }
+
+    private static CompletionStage<Void> appendEvents(
+            ProductWriteSession session, AbstractAggregateRoot<?> aggregate) {
+        List<DomainEvent> snapshot = aggregate.pendingDomainEvents();
+        if (snapshot.isEmpty()) return java.util.concurrent.CompletableFuture.completedFuture(null);
+        return session.appendToOutbox(snapshot).thenRun(() ->
+                session.synchronization().afterCommit(() -> aggregate.acknowledgeDomainEvents(snapshot)));
     }
 
     private static JdbcProductWriteUnitOfWork unitOfWork(ProductOutboxEventMapper mapper) {
