@@ -88,6 +88,8 @@ class PostgresProductWriteSessionIntegrationTest {
 
         assertTrue(product.isPersisted());
         assertEquals(0L, product.persistenceVersion());
+        assertTrue(product.isPersisted());
+        assertEquals(0L, product.persistenceVersion());
         assertTrue(variant.isPersisted());
         assertEquals(0L, variant.version());
         try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
