@@ -7,6 +7,9 @@ import org.junit.jupiter.api.Assumptions;
 import tech.kayys.numou.product.domain.product.Product;
 import tech.kayys.numou.product.domain.product.ProductId;
 import tech.kayys.numou.product.domain.product.ProductType;
+import tech.kayys.numou.product.domain.sku.Sku;
+import tech.kayys.numou.product.domain.sku.SkuId;
+import tech.kayys.numou.product.spi.exception.ProductAggregateConcurrentModificationException;
 import tech.kayys.numou.product.domain.variant.ProductVariant;
 import tech.kayys.numou.product.domain.variant.ProductVariantId;
 import tech.kayys.numou.product.spi.port.ProductExecutionContext;
@@ -134,6 +137,51 @@ class PostgresProductWriteSessionIntegrationTest {
             assertEquals(1, count(statement, "numou_product_variant", "id", variant.id().value()));
             assertEquals(1, count(statement, "numou_product_variant_attribute", "variant_id", variant.id().value()));
         }
+    }
+
+    @Test
+    void productAndSkuUpdatesRejectStaleAggregateRevisions() {
+        Product product = Product.create(ProductId.generate(), "LOCK-1", "Lock Product", null, ProductType.PHYSICAL);
+        Sku sku = Sku.create(SkuId.generate(), product.id(), null, "LOCK-SKU-1", "Lock SKU");
+        var mapper = (ProductOutboxEventMapper) event -> new ProductOutboxEventDescriptor(
+                "Product", product.id().value(), 1, "{}");
+        var unit = unitOfWork(mapper);
+
+        unit.execute(new ProductExecutionContext("tenant-e2e"), session ->
+                session.products().save(product).thenCompose(ignored -> session.skus().save(sku)))
+                .toCompletableFuture().join();
+        assertTrue(product.isPersisted());
+        assertTrue(sku.isPersisted());
+
+        Product staleProduct = unit.execute(new ProductExecutionContext("tenant-e2e"),
+                session -> session.products().findById(product.id()).thenApply(java.util.Optional::orElseThrow))
+                .toCompletableFuture().join();
+        Product currentProduct = unit.execute(new ProductExecutionContext("tenant-e2e"),
+                session -> session.products().findById(product.id()).thenApply(java.util.Optional::orElseThrow))
+                .toCompletableFuture().join();
+        staleProduct.rename("Stale Product");
+        currentProduct.rename("Current Product");
+        unit.execute(new ProductExecutionContext("tenant-e2e"),
+                session -> session.products().save(currentProduct))
+                .toCompletableFuture().join();
+        assertEquals(1L, currentProduct.persistenceVersion());
+        assertThrows(Exception.class, () -> unit.execute(new ProductExecutionContext("tenant-e2e"),
+                session -> session.products().save(staleProduct)).toCompletableFuture().join());
+
+        Sku staleSku = unit.execute(new ProductExecutionContext("tenant-e2e"),
+                session -> session.skus().findById(sku.id()).thenApply(java.util.Optional::orElseThrow))
+                .toCompletableFuture().join();
+        Sku currentSku = unit.execute(new ProductExecutionContext("tenant-e2e"),
+                session -> session.skus().findById(sku.id()).thenApply(java.util.Optional::orElseThrow))
+                .toCompletableFuture().join();
+        staleSku.rename("Stale SKU");
+        currentSku.rename("Current SKU");
+        unit.execute(new ProductExecutionContext("tenant-e2e"),
+                session -> session.skus().save(currentSku))
+                .toCompletableFuture().join();
+        assertEquals(1L, currentSku.persistenceVersion());
+        assertThrows(Exception.class, () -> unit.execute(new ProductExecutionContext("tenant-e2e"),
+                session -> session.skus().save(staleSku)).toCompletableFuture().join());
     }
 
     private static JdbcProductWriteUnitOfWork unitOfWork(ProductOutboxEventMapper mapper) {
