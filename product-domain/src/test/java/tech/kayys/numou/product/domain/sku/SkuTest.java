@@ -167,4 +167,26 @@ class SkuTest {
                 () -> sku.rename("Renamed")
         );
     }
+
+    @Test
+    void persistenceRevisionAdvancesOnlyWhenAdapterAcknowledgesCommit() {
+        var sku = newSku(null);
+        assertTrue(!sku.isPersisted());
+        assertEquals(0L, sku.persistenceVersion());
+
+        sku.markPersistedInsert();
+        assertTrue(sku.isPersisted());
+        assertEquals(0L, sku.persistenceVersion());
+
+        sku.markPersistedUpdate();
+        assertEquals(1L, sku.persistenceVersion());
+    }
+
+    @Test
+    void reconstitutionRestoresPersistedRevision() {
+        var sku = Sku.reconstitute(SkuId.generate(), ProductId.generate(), null,
+                "SKU-1", "SKU", SkuStatus.ACTIVE, java.util.List.of(), 9L);
+        assertTrue(sku.isPersisted());
+        assertEquals(9L, sku.persistenceVersion());
+    }
 }
