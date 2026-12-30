@@ -61,6 +61,8 @@ public final class Product extends AbstractAggregateRoot<ProductId> {
     private ProductStatus status;
 
     private final List<ProductIdentifier> identifiers = new ArrayList<>();
+    private long persistenceVersion;
+    private boolean persisted;
 
     private Product(
             ProductId id,
@@ -89,9 +91,20 @@ public final class Product extends AbstractAggregateRoot<ProductId> {
             ProductId id, String code, String name, String description,
             ProductType type, ProductStatus status, List<ProductIdentifier> identifiers
     ) {
+        return reconstitute(id, code, name, description, type, status, identifiers, 0L);
+    }
+
+    public static Product reconstitute(
+            ProductId id, String code, String name, String description,
+            ProductType type, ProductStatus status, List<ProductIdentifier> identifiers,
+            long persistenceVersion
+    ) {
+        if (persistenceVersion < 0) throw new IllegalArgumentException("persistenceVersion cannot be negative");
         Product product = new Product(id, code, name, description, type);
         product.status = Objects.requireNonNull(status, "Product status cannot be null");
         product.identifiers.addAll(List.copyOf(identifiers));
+        product.persistenceVersion = persistenceVersion;
+        product.persisted = true;
         return product;
     }
 
@@ -358,5 +371,16 @@ public final class Product extends AbstractAggregateRoot<ProductId> {
 
     public List<ProductIdentifier> identifiers() {
         return List.copyOf(identifiers);
+    }
+
+    public long persistenceVersion() { return persistenceVersion; }
+    public boolean isPersisted() { return persisted; }
+    public void markPersistedInsert() {
+        if (persisted) throw new IllegalStateException("Product is already persisted");
+        persisted = true;
+    }
+    public void markPersistedUpdate() {
+        if (!persisted) throw new IllegalStateException("Product must be inserted before update");
+        persistenceVersion = Math.addExact(persistenceVersion, 1L);
     }
 }
