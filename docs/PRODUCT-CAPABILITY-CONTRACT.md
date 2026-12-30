@@ -184,3 +184,16 @@ Product identifier resolution accepts the same validated, namespace-qualified ke
 - Packaging identifiers are optional. Reuse the canonical `IdentifierValue` and GTIN validation; preserve leading zeroes.
 - Do not model lots, serial instances, locations, shipment handling units, or SSCC as Product packaging identifiers. Those remain with Inventory/Logistics.
 - Persistence and atomic claim/lookup integration must be designed against the actual Product packaging storage and transaction boundary before write handlers are enabled. Do not reuse SKU claims for packaging.
+
+
+## 16. Traceability characteristics and instance ownership
+
+- Product may declare the standard namespaced capabilities traceability.lot-tracked, traceability.serial-tracked, traceability.expiry-dated, and traceability.origin-tracked.
+- Declarations reuse ProductCapability and CapabilityScope (PRODUCT, VARIANT, SKU). A narrower scope must not be generalized to sibling variants or SKUs.
+- These are product-definition characteristics only. Product does not own lot/batch records, serial instances, stock expiry, provenance/custody events, recall cases, handling units, or SSCC.
+- Product/Variant/SKU/Packaging GTINs identify trade-item definitions, not individual received/manufactured instances.
+- Operational instance identifiers must be namespaced and uniquely governed by the capability that owns their lifecycle. Barcode/QR/RFID/NFC are carriers, not identity ownership.
+- Consumers validate capability definitions/versions and enforce operational policy. The presence of a capability does not prove that operational records exist.
+- Lot and serial tracking may coexist; do not infer either from ProductType, classification, packaging level, or barcode symbology.
+
+See docs/PRODUCT-TRACEABILITY-BOUNDARIES.md and ADR-012.
