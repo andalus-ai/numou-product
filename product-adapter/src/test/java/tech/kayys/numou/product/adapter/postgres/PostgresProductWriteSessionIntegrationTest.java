@@ -101,13 +101,14 @@ class PostgresProductWriteSessionIntegrationTest {
     @Test
     void productionUnitOfWorkRollsBackEarlierOutboxAndAggregatesWhenLaterAppendFails() throws Exception {
         Product product = Product.create(ProductId.generate(), "ROLLBACK-1", "Rollback Product", null, ProductType.PHYSICAL);
+        Sku sku = Sku.create(SkuId.generate(), product.id(), null, "ROLLBACK-SKU-1", "Rollback SKU");
         ProductVariant variant = ProductVariant.create(
                 ProductVariantId.generate(), product.id(), "ROLLBACK-1-BLUE", "Blue");
         variant.changeAttribute("COLOR", "Blue");
 
         var unitOfWork = unitOfWork(event -> new ProductOutboxEventDescriptor(
-                event.eventType().contains("Variant") ? "ProductVariant" : "Product",
-                event.eventType().contains("Variant") ? variant.id().value() : product.id().value(),
+                event.eventType().contains("Variant") ? "ProductVariant" : event.eventType().contains("Sku") ? "Sku" : "Product",
+                event.eventType().contains("Variant") ? variant.id().value() : event.eventType().contains("Sku") ? sku.id().value() : product.id().value(),
                 1, event.eventType().contains("Variant") ? "{invalid-json" : "{}"));
 
         assertThrows(Exception.class, () -> unitOfWork.execute(
@@ -122,6 +123,9 @@ class PostgresProductWriteSessionIntegrationTest {
         assertEquals(1, product.pendingDomainEvents().size(), "Product events must survive rollback");
         assertEquals(2, variant.pendingDomainEvents().size(), "Variant events must survive rollback");
         assertEquals(0L, product.persistenceVersion());
+        assertFalse(sku.isPersisted(), "rolled-back SKU insert must not mark the aggregate persisted");
+        assertEquals(0L, sku.persistenceVersion());
+        assertEquals(1, sku.pendingDomainEvents().size());
         assertFalse(variant.isPersisted(), "rolled-back insert must not mark the aggregate persisted");
         assertEquals(0L, variant.version(), "rolled-back insert must retain revision zero");
         try (Connection connection = scopedConnection(); Statement statement = connection.createStatement()) {
@@ -139,10 +143,12 @@ class PostgresProductWriteSessionIntegrationTest {
                 .execute(new ProductExecutionContext("tenant-e2e"), session ->
                         session.products().save(product).thenCompose(saved ->
                                 appendEvents(session, product).thenCompose(ignored ->
+                                        session.skus().save(sku).thenCompose(savedSku -> appendEvents(session, sku)).thenCompose(ignoredSku ->
                                         session.variants().save(variant).thenCompose(savedVariant ->
-                                                appendEvents(session, variant)))))
+                                                appendEvents(session, variant)))))))
                 .toCompletableFuture().join();
         assertTrue(product.isPersisted());
+        assertTrue(sku.isPersisted());
         assertTrue(variant.isPersisted());
         assertTrue(product.pendingDomainEvents().isEmpty());
         assertTrue(variant.pendingDomainEvents().isEmpty());
