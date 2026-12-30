@@ -41,6 +41,8 @@ public final class Sku extends AbstractAggregateRoot<SkuId> {
     private SkuStatus status;
 
     private final List<SkuIdentifier> identifiers = new ArrayList<>();
+    private long persistenceVersion;
+    private boolean persisted;
 
     private Sku(
             SkuId id,
@@ -71,9 +73,20 @@ public final class Sku extends AbstractAggregateRoot<SkuId> {
             SkuId id, ProductId productId, ProductVariantId variantId,
             String code, String name, SkuStatus status, List<SkuIdentifier> identifiers
     ) {
+        return reconstitute(id, productId, variantId, code, name, status, identifiers, 0L);
+    }
+
+    public static Sku reconstitute(
+            SkuId id, ProductId productId, ProductVariantId variantId,
+            String code, String name, SkuStatus status, List<SkuIdentifier> identifiers,
+            long persistenceVersion
+    ) {
+        if (persistenceVersion < 0) throw new IllegalArgumentException("persistenceVersion cannot be negative");
         Sku sku = new Sku(id, productId, variantId, code, name);
         sku.status = Objects.requireNonNull(status, "SKU status cannot be null");
         sku.identifiers.addAll(List.copyOf(identifiers));
+        sku.persistenceVersion = persistenceVersion;
+        sku.persisted = true;
         return sku;
     }
 
@@ -272,5 +285,16 @@ public final class Sku extends AbstractAggregateRoot<SkuId> {
 
     public List<SkuIdentifier> identifiers() {
         return List.copyOf(identifiers);
+    }
+
+    public long persistenceVersion() { return persistenceVersion; }
+    public boolean isPersisted() { return persisted; }
+    public void markPersistedInsert() {
+        if (persisted) throw new IllegalStateException("SKU is already persisted");
+        persisted = true;
+    }
+    public void markPersistedUpdate() {
+        if (!persisted) throw new IllegalStateException("SKU must be inserted before update");
+        persistenceVersion = Math.addExact(persistenceVersion, 1L);
     }
 }
