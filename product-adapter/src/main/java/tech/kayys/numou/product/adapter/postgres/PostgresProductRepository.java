@@ -122,7 +122,7 @@ public final class PostgresProductRepository implements ProductRepository {
     public CompletionStage<Optional<Product>> findByCode(String code) {
         return call(() -> {
             String sql = """
-                    SELECT id,code,name,description,product_type,status
+                    SELECT id,code,name,description,product_type,status,version
                     FROM numou_product WHERE tenant_id=? AND code=?
                     ORDER BY id LIMIT 1
                     """;
